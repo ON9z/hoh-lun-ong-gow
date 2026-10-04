@@ -181,7 +181,8 @@ for t in \
   "28 an intermediary rewrites your text (never route metacharacters through it)" \
   "29 a criterion must not be coarser than the fact (wider match unit => candidates, not a count)" \
   "30 optimization has no done, only stop (done_when is undecidable; write stop_when)" \
-  "31 an output must not enter its own scan (input_roots ∩ output_roots = empty)" ; do
+  "31 an output must not enter its own scan (input_roots ∩ output_roots = empty)" \
+  "32 the value you measured must be the value you wrote (guard and write share one function; not two computes)" ; do
   echo "      - $t"
 done
 echo

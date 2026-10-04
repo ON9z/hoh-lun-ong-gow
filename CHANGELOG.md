@@ -6,6 +6,71 @@ with the single source of truth being `install/core.py: VERSION`.
 
 ---
 
+## [1.5.3] — 2026-10-05
+
+**Theme: the guard measured one string and the disk got another — and the difference was exactly the intermediary's work.**
+
+A new rule, 32, for a shape neither 16 nor 28 named. Rule 16 says **do not use a proxy — measure directly**.
+Rule 28 says **an intermediary rewrites the text you write**. Both miss the case where the measure *is*
+direct, and *is* taken of the right kind of thing — it is just taken on the **wrong side of the intermediary**
+from the write it guards.
+
+The criterion is a shape, not a number:
+
+```
+y = f(x)              # ✅ construction: measure and write share this one output
+assert g(x) == h(x)   # ⛔ prediction: compute in two places, then hope they agree
+```
+
+**The instance (a single-user, single-machine long-running automation system, 2026-10-05)**: a cross-session
+handoff mechanism guaranteed **no block over 4096 bytes**. The guard measured
+`len(text.encode("utf-8"))` — the **LF** byte count of the string in memory. The write went through the
+platform file write (Windows), which **turns every newline into CRLF**. The index registered the guard's
+number. ⇒ **three places, two conventions**: the on-disk bytes exceeded the guard's count by exactly the line
+count, so the limit guard **silently passed over-limit blocks**. Measured: **32 of 477 real blocks (6.7%)
+were over the limit on disk**, by **3–35** bytes; and the index's `bytes` could never reconcile with
+`stat().st_size`. ⚠ It had been running this way since it was built — **not broken by a change**.
+
+**The fix is not "correct the number"** — that is right only until the intermediary moves again. The fix is a
+single function that produces the **byte string about to be written**, with the guard, the write, and the
+index all reading **its** length ⇒ equality is **constructed**, not asserted.
+
+**Counter-evidence (what makes it a rule, not an anecdote)**: reverting the guard to the LF convention turned
+**exactly 1 of 5 tests red** (⛔ not all red ⇒ not a syntax-level break), reporting
+`lf=4046 passes · disk=4114 is the real one` ⇒ the assertion **has discriminating power**. ⚠ And the family's
+worst property is stated so it is not over-read: `too small` is **always the passing direction** of a `≤ limit`
+test ⇒ **this failure has no symptom** — every guard stays green while it passes what it exists to stop.
+
+### Added
+
+- **Guideline 32 — the value you measured must be the value you wrote** ·
+  `guidelines/32-measure-and-write-must-be-one-function.md` and
+  `guidelines/en/32-measure-and-write-must-be-one-function.md`
+  A new rule with its own portable criterion: **"were the guard's number and the written number produced by
+  one function, or computed separately in two places?"** The boundaries are stated against the two nearest
+  rules (16: prefer a direct measure; 28: an intermediary rewrites your text) — including the case that
+  separates it from both: **a `hash(json.dumps(x))` guard versus an `indent=2` writer, where the
+  "intermediary" is a format argument and rule 28's criterion cannot even be asked.**
+
+### Changed
+
+- `VERSION` → `1.5.3`; README version statements (three languages); the pre-commit hook's hand-kept rule list
+  gained entry 32; derived block re-synced with `sync --agent generic`.
+
+Verification:
+
+- `install/core.py selfcheck` — run **before** the change (all green, exit 0) and **after** (all green,
+  exit 0). ⚠ The pre-change run matters: without it, "green afterwards" would not distinguish "nothing
+  broke" from "the check was never running". The hook-list check is the load-bearing one here — it compares
+  the hand-kept list in `hooks/pre-commit` against `guidelines/*.md`, so forgetting entry 32 there turns it
+  red.
+- `python tests/test_precommit_hook.py` — **all OK, exit 0** (the repo's feed-test; ⚠ it is run **directly**.
+  `pytest tests/` collects nothing here and exits **5** —— so writing "pytest green" would be a verification
+  claim for a check that **never ran**, the very shape this rule is about).
+- `tools/leak_scan.py` — real hits = 0, on the working tree + full history + commit messages.
+
+---
+
 ## [1.5.2] — 2026-10-01
 
 **Theme: "the test went green" is not the conclusion — which state it went green in is.**
