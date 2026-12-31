@@ -180,7 +180,7 @@ only by the installer, and **nothing here goes online**.
 welcome:
 
 - **Bug / cannot install**: use [a new issue](../../issues/new?template=bug_report.yml),
-  **and please paste the output of `install/core.py report`** (it contains only structure and
+  **and please paste the output of `python -X utf8 install/core.py report`** (it contains only structure and
   hashes: version, OS, which layers are installed, the target's path and whether it is writable,
   the block's length and hash).
   **⚠ Do not paste the contents of your configuration file** — it may contain other people's
@@ -435,7 +435,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 **问题、反例、以及"你这条判据在我这里不成立"**，都欢迎：
 
 - **Bug / 装不上**：用 [新 issue](../../issues/new?template=bug_report.yml)，
-  **请贴 `install/core.py report` 的输出**（它只含结构与哈希：版本、系统、装了哪层、目标的路径与是否可写、块的长度与哈希）。
+  **请贴 `python -X utf8 install/core.py report` 的输出**（它只含结构与哈希：版本、系统、装了哪层、目标的路径与是否可写、块的长度与哈希）。
   **⚠ 不要贴配置文件内容** —— 那里面可能有别人的私密内容。
 - **新增/修改一条准则**：用 [准则提案](../../issues/new?template=guideline_proposal.yml)。
   **准则必须带「判据：」行**（一句可执行、可证伪的话）—— 没有判据的准则会被 `selfcheck` 标为不可执行。
@@ -678,7 +678,7 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
 **問題、反例、以及「你這條判據在我這裡不成立」**，都歡迎：
 
 - **Bug / 裝不上**：用 [新 issue](../../issues/new?template=bug_report.yml)，
-  **請貼上 `install/core.py report` 的輸出**（它只含結構與雜湊：版本、系統、裝了哪層、目標的路徑與是否可寫、區塊的長度與雜湊）。
+  **請貼上 `python -X utf8 install/core.py report` 的輸出**（它只含結構與雜湊：版本、系統、裝了哪層、目標的路徑與是否可寫、區塊的長度與雜湊）。
   **⚠ 不要貼設定檔內容** —— 那裡面可能有別人的私密內容。
 - **新增/修改一條準則**：用 [準則提案](../../issues/new?template=guideline_proposal.yml)。
   **準則必須帶「判据：」行**（一句可執行、可證偽的話）—— 沒有判據的準則會被 `selfcheck` 標為不可執行。
