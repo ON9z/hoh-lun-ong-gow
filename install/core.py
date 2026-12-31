@@ -44,7 +44,16 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "1.5.3"
+VERSION = "1.5.4"
+#   1.5.3 → 1.5.4（2027-01-01）：修三处「量到的 ≠ 写下的」/ 半句判据 / 跨平台缺陷 ——
+#   (a) `_read/_write` 改为**逐字节**读写（不再经 `read_text/write_text` 做换行翻译）
+#       ⇒ Windows 上 LF 原文件不再被悄悄翻成 CRLF；POSIX 上 CRLF 原文件也不再被改成 LF
+#       ⇒ 装卸互为**字节级**逆运算；`apply_block/remove_block` 按文件自身 EOL 插/删块；
+#   (b) `load_guidelines()` 收下紧随「判据：」段之后的**围栏代码块**
+#       ⇒ 准则 30/31 的注入判据不再停在「：」/「——」的半句（如 `stop_when` 的两种形状、
+#       判据表达式）；32 的示例一并收下（29 的代码块前有说明文字，其判据本就完整）；
+#   (c) 跨平台：测试在 GBK 控制台不再崩；pre-commit 的标记检查对**带空格文件名**不再漏；
+#       README 补 `--lang` / `--target` / PowerShell `-ExecutionPolicy Bypass` 与测试命令。
 # ⚠ 版本号是**单一事实源**：它渲染进注入块的 `BEGIN vX.Y.Z` 标记行（`AGENTS.md:1`）。
 #   1.5.2 → 1.5.3（2026-10-05）：新增准则 32（**量到的那一份必须就是写下的那一份** ——
 #   守卫与它守护的写动作分居一个中间层的两侧 ⇒ 守卫量的是【内存里的串】而盘上落的是被改写过的
@@ -86,8 +95,10 @@ VERSION = "1.5.3"
 #   ⇒ 替换后**少一个换行** ⇒ 第二次安装仍判「有变化」⇒ **不幂等**（每次 sync 都重写文件）。
 #   `selfcheck` 没抓到这个（它当时没有幂等用例）—— 已补。
 #   ⇒ 改用 `[ \t]*$`：只吃行内空白，不吃换行。
-BEGIN_RE = re.compile(r"^[ \t]*<!--\s*agent-lessons:BEGIN[^>]*-->[ \t]*$", re.M)
-END_RE = re.compile(r"^[ \t]*<!--\s*agent-lessons:END\s*-->[ \t]*$", re.M)
+# ⚠ 1.5.4：用 `(?=\r?$)` 而不是 `$` —— 把 **CRLF 文件**的 `\r` 留在匹配区间之外（行尾仍归文件），
+#   这样 `apply_block` 的替换/删除只动块本身，不会把 `\r\n` 改成 `\n`（见 `_read/_write`）。
+BEGIN_RE = re.compile(r"^[ \t]*<!--\s*agent-lessons:BEGIN[^>]*-->[ \t]*(?=\r?$)", re.M)
+END_RE = re.compile(r"^[ \t]*<!--\s*agent-lessons:END\s*-->[ \t]*(?=\r?$)", re.M)
 BEGIN = f"<!-- agent-lessons:BEGIN v{VERSION} -->"
 END = "<!-- agent-lessons:END -->"
 
@@ -105,8 +116,11 @@ TEAMS_POLICIES = ("always", "ask", "never")
 TEAMS_DEFAULT = "ask"
 
 
-def begin_line(teams: str = TEAMS_DEFAULT) -> str:
-    return f"<!-- agent-lessons:BEGIN v{VERSION} teams={teams} -->"
+def begin_line(teams: str = TEAMS_DEFAULT, lang: str = "zh") -> str:
+    # ⚠ 1.5.4：`lang=en` 只在非默认时写进标记行（与 teams 同一手法）——
+    #   否则「装了英文块、下次 sync 没带 --lang」会把块**悄悄换回中文**（升级路径有损）。
+    _l = " lang=en" if lang == "en" else ""
+    return f"<!-- agent-lessons:BEGIN v{VERSION} teams={teams}{_l} -->"
 
 
 def ask_teams() -> str:
@@ -147,6 +161,12 @@ def teams_of(text: str) -> str:
     """
     m = re.search(r"agent-lessons:BEGIN[^>]*?\bteams=(\w+)", text)
     return m.group(1) if m and m.group(1) in TEAMS_POLICIES else TEAMS_DEFAULT
+
+
+def lang_of(text: str) -> str:
+    """从已存在的 BEGIN 行读回块语言；读不到 / 非法 / 老块（无 lang 属性）⇒ `zh`（升级无损）。"""
+    m = re.search(r"agent-lessons:BEGIN[^>]*?\blang=(en|zh)\b", text or "")
+    return m.group(1) if m else "zh"
 
 
 def teams_line(teams: str, lang: str = "zh") -> str:
@@ -337,16 +357,41 @@ def load_guidelines(lang: str = "zh") -> list[tuple[str, str, str]]:
         #   实例：准则 11 的判据写成两行，装出来的块只有前半句「…（对外发布 / 写生产数据 /
         #   改权限与配置），」—— 一句没有谓语的句子。
         #   ⇒ 现在**续行一并收**：判据行之后，直到空行 / 标题 / 列表项 / 表格行为止。
+        # ⚠ 1.5.4：判据段之后**紧跟**（可隔空行）的围栏代码块也是判据的一部分 ——
+        #   原实现遇空行就 break ⇒ 准则 29/30/31/32 注入到 AGENTS.md 的是半句：
+        #   30 停在「必须长成这两种形状之一：」、31 停在「运行前检查一次 ——」，
+        #   而两种形状 / 判据表达式**就在下面那个围栏里**（静默截断，块看起来是完整的）。
         crit_lines: list[str] = []
-        for ln in text.splitlines():
+        _lines = text.splitlines()
+        _i = 0
+        while _i < len(_lines):
+            ln = _lines[_i]
             s = ln.strip().lstrip("-* ").strip()
             if not crit_lines and s.startswith("判据："):
                 crit_lines.append(s[len("判据："):].strip())
+                _i += 1
                 continue
             if crit_lines:
                 if (not s) or s[0] in "#|>" or s.startswith(("- ", "* ")):
+                    # 空行之后若紧跟围栏块，把块内非空行收为判据的续行（` ; ` 分隔）
+                    _j = _i
+                    while _j < len(_lines) and not _lines[_j].strip():
+                        _j += 1
+                    if _j < len(_lines) and _lines[_j].strip().startswith("```"):
+                        _k = _j + 1
+                        _code: list[str] = []
+                        while _k < len(_lines) and not _lines[_k].strip().startswith("```"):
+                            if _lines[_k].strip():
+                                _code.append(_lines[_k].strip())
+                            _k += 1
+                        if _k < len(_lines) and _code:   # 有闭合围栏才算收下
+                            crit_lines.append(" ; ".join(_code))
+                        _i = _k + 1 if _k < len(_lines) else len(_lines)
                     break
                 crit_lines.append(s)
+                _i += 1
+                continue
+            _i += 1
         crit = " ".join(crit_lines).strip()
         stem = f.stem
         num = stem.split("-", 1)[0] if "-" in stem else stem
@@ -361,7 +406,7 @@ def render_block(lang: str = "zh", teams: str = TEAMS_DEFAULT) -> str:
     items = load_guidelines(lang)
     if lang == "en":
         head = [
-            begin_line(teams),
+            begin_line(teams, lang),
             f"# Engineering guidelines (agent-lessons v{VERSION})",
             "",
             "Derived from `guidelines/*.md`. Do not edit by hand — run `install/core.py sync`.",
@@ -369,7 +414,7 @@ def render_block(lang: str = "zh", teams: str = TEAMS_DEFAULT) -> str:
         ]
     else:
         head = [
-            begin_line(teams),
+            begin_line(teams, lang),
             f"# 工程准则（agent-lessons v{VERSION}）",
             "",
             "以下由 `guidelines/*.md` **派生**（请勿手改本块；改准则后跑 `install/core.py sync`）。",
@@ -417,6 +462,29 @@ HOOK_SRC_REL = "hooks/pre-commit"
 HOOK_MARK = "agent-lessons pre-commit hook"   # 归属标记：只删/改「带这个标记的」文件
 
 
+def _hook_path(target: Path) -> Path | None:
+    """git 实际执行 pre-commit 的路径 —— **worktree 感知**。
+
+    ⚠ 1.5.4：linked worktree 的 `.git` 是一个文件，指向 `<main>/.git/worktrees/<name>`；
+    git 跑钩子时用的是 **common dir**（`commondir` 指向 `<main>/.git`）下的 `hooks/`。
+    旧实现把钩子装进 `worktrees/<name>/hooks/` ⇒ 打印「已安装」但**永远不运行**（实测提交放行）。
+    """
+    gd = _git_dir(target)
+    if gd is None:
+        return None
+    common = gd
+    cm = gd / "commondir"
+    if cm.is_file():
+        try:
+            line = cm.read_text(encoding="utf-8", errors="replace").strip()
+            if line:
+                cand = Path(line)
+                common = cand if cand.is_absolute() else (gd / cand).resolve()
+        except Exception:
+            pass
+    return common / "hooks" / "pre-commit"
+
+
 def _git_dir(target: Path) -> Path | None:
     """向上找 `.git`（兼容 `.git` 是文件的情况：worktree / submodule）。"""
     cur = target.resolve()
@@ -440,7 +508,7 @@ def git_hook_install(target: Path, apply: bool) -> int:
     if gd is None:
         print(f"  [--] git 钩子 (L2)：{target} 不是 git 仓库 ⇒ **这一层装不上**（如实报告，不假装成功）")
         return 0
-    dst = gd / "hooks" / "pre-commit"
+    dst = _hook_path(target)
     src = ROOT / HOOK_SRC_REL
     if not src.exists():
         print(f"  [!!] 找不到 {src} ⇒ 跳过")
@@ -452,6 +520,14 @@ def git_hook_install(target: Path, apply: bool) -> int:
         print(f"  [!!] git 钩子 (L2)：{dst} 已存在且**不是本工具装的** ⇒ **拒绝覆盖**")
         print("       请自行合并，或先移走它。（本工具不替你做这个决定）")
         return 1
+    # ⚠ 1.5.4：已装且逐字节一致 ⇒ 不重写（mtime 不变；打印「已是最新」）
+    if ours and apply and dst.exists():
+        try:
+            if dst.read_bytes() == src.read_bytes():
+                print(f"  [OK] git 钩子 (L2)：已是最新（{dst}）")
+                return 0
+        except OSError:
+            pass
     verb = "更新" if ours else "安装"
     print(f"  [{'OK' if apply else '--'}] git 钩子 (L2)：将{verb} {dst}")
     if not apply:
@@ -470,7 +546,7 @@ def git_hook_uninstall(target: Path, apply: bool) -> int:
     gd = _git_dir(target)
     if gd is None:
         return 0
-    dst = gd / "hooks" / "pre-commit"
+    dst = _hook_path(target)
     if not dst.exists():
         return 0
     if HOOK_MARK not in dst.read_text(encoding="utf-8", errors="replace"):
@@ -484,10 +560,46 @@ def git_hook_uninstall(target: Path, apply: bool) -> int:
 
 
 # ────────────────────────────────────────────────────────────── 块操作（纯函数，可测）
+BEGIN_LINE_RE = re.compile(r"^[ \t]*<!--\s*agent-lessons:BEGIN[^>]*-->[ \t]*$")
+END_LINE_RE = re.compile(r"^[ \t]*<!--\s*agent-lessons:END\s*-->[ \t]*$")
+
+
+def _marker_lines(text: str):
+    """逐行找标记，**跳过 ``` / ~~~ 围栏代码块里的同行文字**（示例不是块）。
+
+    ⚠ 1.5.4：旧实现是行锚定正则，不区分围栏 ⇒ 用户文件里写在代码块中的
+    `<!-- agent-lessons:BEGIN ... -->` 示例会被当成真正的块，安装时被替换/卸载时被删掉
+    （实测：`doc:\n```\n<!-- BEGIN -->\nexample\n<!-- END -->\n```\n` 卸载后示例消失）。
+    """
+    pos = 0
+    fence = None          # (char, length) while inside a fence
+    for line in text.splitlines(keepends=True):
+        stripped = line.rstrip("\r\n")
+        if fence is None:
+            om = re.match(r"^[ \t]*(`{3,}|~{3,})", stripped)
+            if om:
+                fence = (om.group(1)[0], len(om.group(1)))
+                pos += len(line)
+                continue
+            if BEGIN_LINE_RE.match(stripped):
+                yield "BEGIN", pos, pos + len(stripped)
+            if END_LINE_RE.match(stripped):
+                yield "END", pos, pos + len(stripped)
+        else:
+            cm = re.match(r"^[ \t]*(`{3,}|~{3,})[ \t]*$", stripped)
+            if cm and cm.group(1)[0] == fence[0] and len(cm.group(1)) >= fence[1]:
+                fence = None
+        pos += len(line)
+
+
 def find_block(text: str) -> tuple[int, int] | None:
-    """返回 (start, end) 字符区间；没有块 ⇒ None。多处 ⇒ 抛错（防止我们写坏过文件）。"""
-    starts = [m.start() for m in BEGIN_RE.finditer(text)]
-    ends = [m.end() for m in END_RE.finditer(text)]
+    """返回 (start, end) 字符区间；没有块 ⇒ None。多处 ⇒ 抛错（防止我们写坏过文件）。
+
+    围栏代码块里的标记行不算（见 `_marker_lines`）。
+    """
+    starts, ends = [], []
+    for kind, s, e in _marker_lines(text):
+        (starts if kind == "BEGIN" else ends).append(s if kind == "BEGIN" else e)
     if len(starts) != len(ends):
         raise ValueError(f"标记不成对：BEGIN×{len(starts)} / END×{len(ends)} —— 拒绝改动，请人工检查")
     if not starts:
@@ -500,35 +612,46 @@ def find_block(text: str) -> tuple[int, int] | None:
 
 
 NL_TAG = "nl=1"
+CREATED_TAG = "created=1"
 
 
 def apply_block(text: str, block: str) -> str:
-    """插入或**原地替换**块。**不修改用户文件里已有的任何字符。**
+    """插入或**原地替换**块。**不修改用户文件里已有的任何字符**（含行尾字节）。
 
     ⚠ 精确可逆的难点（2026-09-20 自测发现）：当用户文件**不以换行结尾**时，
     为了让块从新的一行开始，必须补一个换行；而这个补的换行与"用户自己的换行"
     **在块前看起来完全一样** ⇒ 卸载时无法靠局部判断区分。
     **⇒ 让标记自己携带这个信息**：补过就把 `nl=1` 写进 BEGIN 行，
     `remove_block` 读它、把那个换行一并删掉 ⇒ **装卸互为精确逆运算**。
+
+    ⚠ 1.5.4：按**文件自身的行尾**（LF / CRLF）写入块 —— 纯 LF 的文件里不会被塞进 `\r\n`。
     """
+    eol = ("\r\n" if "\r\n" in text else "\n") if text else "\n"
+    blk = block.replace("\r\n", "\n").replace("\n", eol)
     span = find_block(text)
     if span is None:
         added = bool(text) and not text.endswith("\n")
-        blk = block
         if added:
             # 把 nl=1 塞进 BEGIN 行（在 ` -->` 之前）
             blk = re.sub(r"(<!--\s*agent-lessons:BEGIN[^>]*?)(\s*-->)",
-                         r"\1 " + NL_TAG + r"\2", block, count=1)
-        return text + ("\n" if added else "") + ("\n" if text else "") + blk
+                         r"\1 " + NL_TAG + r"\2", blk, count=1)
+        if not text:
+            return blk
+        return text + (eol if added else "") + eol + blk
     # ⚠ 替换分支**必须保住已有的 nl=1 标记** —— 否则第二次安装会把标记丢掉：
     #   标记没了 ⇒ 幂等失败（文本变了），且卸载时无法知道该不该删那个换行。
-    #   （自测发现：这一版之前的替换分支正是这样把标记弄丢的。）
     keep_nl = NL_TAG in text[span[0]: span[0] + 200]
-    blk = block
     if keep_nl and NL_TAG not in blk:
         blk = re.sub(r"(<!--\s*agent-lessons:BEGIN[^>]*?)(\s*-->)",
-                     r"\1 " + NL_TAG + r"\2", block, count=1)
-    return text[: span[0]] + blk.rstrip("\n") + text[span[1]:]
+                     r"\1 " + NL_TAG + r"\2", blk, count=1)
+    # ⚠ 1.5.4：`created=1` 与 nl=1 同手法 —— 若这个文件是安装时新建的，替换分支必须保住标记，
+    #   否则卸载时不知道「原文本来不存在」⇒ 留下 0 字节文件。
+    keep_created = CREATED_TAG in text[span[0]: span[0] + 200]
+    if keep_created and CREATED_TAG not in blk:
+        blk = re.sub(r"(<!--\s*agent-lessons:BEGIN[^>]*?)(\s*-->)",
+                     r"\1 " + CREATED_TAG + r"\2", blk, count=1)
+    body = blk[:-len(eol)] if blk.endswith(eol) else blk
+    return text[: span[0]] + body + text[span[1]:]
 
 
 def remove_block(text: str) -> str:
@@ -536,27 +659,79 @@ def remove_block(text: str) -> str:
 
     ⚠ 2026-09-20 修：原实现尾部有 `re.sub(r"\\n{3,}", "\\n\\n", out)` ——
       **它会动用户自己的空行**（用户原有 3 个空行会被压成 2 个）。
-      「卸载后用户内容一字不动」是本工具的承诺 ⇒ 改成**只精确删掉自己加的那一个 `\\n`**。
+      「卸载后用户内容一字不动」是本工具的承诺 ⇒ 改成**只精确删掉自己加的那一个换行**。
+    ⚠ 1.5.4：识别 `\r\n` / `\n` 两种行尾（含混用文件）—— 只删安装时插入的那一个。
     """
     span = find_block(text)
     if span is None:
         return text
     start, end = span
     # 块自己的两个换行（分隔空行 + 结尾换行）可以删；用户内容里的换行不动。
-    if start >= 2 and text[start - 1] == "\n" and text[start - 2] == "\n":
-        start -= 1
-    if text[end:end + 1] == "\n":
-        end += 1
+    pre = text[:start]
+    m_last = re.search(r"(?:\r\n|\n)\Z", pre)
+    if m_last:
+        e1 = m_last.group(0)
+        if re.search(r"(?:\r\n|\n)\Z", pre[:-len(e1)]):
+            start -= len(e1)
+    m_end = re.match(r"\r\n|\n", text[end:])
+    if m_end:
+        end += len(m_end.group(0))
     out = text[:start] + text[end:]
     # 安装时若给用户原文补过换行（标记里写着 nl=1）⇒ 这里把它删掉 ⇒ 精确还原
-    if NL_TAG in text[span[0]: span[0] + 200] and out.endswith("\n") and not out.endswith("\n\n"):
-        out = out[:-1]
+    if NL_TAG in text[span[0]: span[0] + 200]:
+        m_tail = re.search(r"(?:\r\n|\n)\Z", out)
+        if m_tail and not re.search(r"(?:\r\n|\n)(?:\r\n|\n)\Z", out):
+            out = out[:-len(m_tail.group(0))]
     return out
 
 
+def _lf(text: str) -> str:
+    """比较块内容时用：把 CRLF 归一成 LF（块在 CRLF 文件里存的是 CRLF，但内容相同）。"""
+    return text.replace("\r\n", "\n")
+
+
+def _norm_block(text: str) -> str:
+    """比较块内容时再剥掉两个「记账用」标记（nl=1 / created=1）—— 它们只在文件里，不在 render 里。"""
+    t = _lf(text)
+    t = re.sub(r"(<!--\s*agent-lessons:BEGIN[^>]*?)\s+nl=1", r"\1", t, count=1)
+    t = re.sub(r"(<!--\s*agent-lessons:BEGIN[^>]*?)\s+created=1", r"\1", t, count=1)
+    return t.strip()
+
+
 # ────────────────────────────────────────────────────────────── 命令
+def _decode_file(raw: bytes) -> tuple[str, str]:
+    """识别 BOM；返回 (text, enc_tag)。非 UTF-8/UTF-16 ⇒ 抛 UnicodeDecodeError。"""
+    if raw.startswith(b"\xef\xbb\xbf"):
+        return raw[3:].decode("utf-8"), "utf-8-sig"
+    if raw.startswith(b"\xff\xfe"):
+        return raw[2:].decode("utf-16-le"), "utf-16-le-bom"
+    if raw.startswith(b"\xfe\xff"):
+        return raw[2:].decode("utf-16-be"), "utf-16-be-bom"
+    return raw.decode("utf-8"), "utf-8"
+
+
+def _encode_file(text: str, enc: str) -> bytes:
+    if enc == "utf-8-sig":
+        return b"\xef\xbb\xbf" + text.encode("utf-8")
+    if enc == "utf-16-le-bom":
+        return b"\xff\xfe" + text.encode("utf-16-le")
+    if enc == "utf-16-be-bom":
+        return b"\xfe\xff" + text.encode("utf-16-be")
+    return text.encode("utf-8")
+
+
+def _read_enc(p: Path) -> tuple[str, str]:
+    """**逐字节**读（不做换行翻译）并识别编码/BOM —— 用户文件的 `\r\n` / `\n` 原样返回。"""
+    if not p.exists():
+        return "", "utf-8"
+    return _decode_file(p.read_bytes())
+
+
 def _read(p: Path) -> str:
-    return p.read_text(encoding="utf-8") if p.exists() else ""
+    try:
+        return _read_enc(p)[0]
+    except UnicodeDecodeError:
+        return p.read_bytes().decode("utf-8", errors="replace")
 
 
 def _diff(old: str, new: str, name: str) -> str:
@@ -565,11 +740,26 @@ def _diff(old: str, new: str, name: str) -> str:
     return "".join(d) if d else "(无变化)"
 
 
-def _write(p: Path, text: str) -> None:
+def _write(p: Path, text: str, enc: str = "utf-8") -> None:
+    """**逐字节**写（不做换行翻译），按原编码写回；失败时清理 .tmp 再抛。"""
+    data = _encode_file(text, enc)
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(p.suffix + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, p)
+    try:
+        tmp.write_bytes(data)
+        os.replace(tmp, p)
+    except Exception:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+
+
+def _enc_err(tgt: Path) -> None:
+    print(f"[!!] {tgt}")
+    print("   不是 UTF-8 / UTF-8(BOM) / UTF-16(BOM 的 LE 或 BE) 文本 —— 无法安全读写，不改编码。")
+    print("   请先把文件转成 UTF-8 再安装；**本次未改动任何文件**。")
 
 
 def cmd_install(a) -> int:
@@ -577,21 +767,31 @@ def cmd_install(a) -> int:
     if tgt is None:
         print(f"未知 agent：{a.agent}（支持：{', '.join(supported_agents())}）")
         return 2
-    # ⚠ 顺序要紧：**必须先读旧文件**，才能沿用里面已有的 teams 策略。
-    #   否则「重装但不带 --teams」会把用户上次的选择悄悄重置成默认 ——
-    #   那是「升级路径有损」，与 `teams_of` 的注释是同一条判据。
-    old = _read(tgt)
+    _existed = tgt.exists()
+    # ⚠ 顺序要紧：**必须先读旧文件**，才能沿用里面已有的 teams / lang 选择。
+    try:
+        old, _enc = _read_enc(tgt)
+    except UnicodeDecodeError:
+        _enc_err(tgt)
+        return 2
     # ⚠ 「让用户**一开始就**决定」—— 光有 `--teams` 参数不够：**参数要人知道才会用**。
     #   ⇒ 首次安装（块还不存在）且在**真终端**上时，直接问一句。
     #   ⚠ 非 TTY（CI / 脚本 / 管道）**绝不问**，否则安装器会把自动化卡死。
     #   ⚠ 已经有块 ⇒ **不重问**（沿用），否则 `sync` 每次都会打断。
     _given = getattr(a, "teams", None)
-    _has_block = bool(BEGIN_RE.search(old or ""))
+    _has_block = any(k == "BEGIN" for k, _, _ in _marker_lines(old or ""))
     # 非首次 ⇒ `teams_of(old)` 读回用户上次的选择；首次 ⇒ 它返回默认值。
     _teams = _given or teams_of(old)
     if _given is None and not _has_block and _is_tty():
         _teams = ask_teams()
-    block = render_block(a.lang, _teams)
+    # ⚠ 1.5.4：`--lang` 不给 ⇒ 沿用已有块的语言（`lang_of`；首次安装默认 zh），
+    #   与 teams 的「升级无损」同一条判据。此前默认值写死 zh ⇒ sync 会把英文块换回中文。
+    _lang = getattr(a, "lang", None) or lang_of(old)
+    block = render_block(_lang, _teams)
+    if not _existed:
+        # ⚠ 1.5.4：记录「文件是本工具新建的」—— 卸载后若内容为空则删除文件，不留 0 字节壳。
+        block = re.sub(r"(<!--\s*agent-lessons:BEGIN[^>]*?)(\s*-->)",
+                       r"\1 " + CREATED_TAG + r"\2", block, count=1)
     try:
         new = apply_block(old, block)
     except ValueError as e:
@@ -617,7 +817,11 @@ def cmd_install(a) -> int:
         print("（dry-run：未写任何东西。加 --apply 才会写）")
         return rc_hook
     if changed:
-        _write(tgt, new)
+        try:
+            _write(tgt, new, _enc)
+        except OSError as e:
+            print(f"[!!] 无法写入 {tgt}：{e}\n   临时文件已清理；原文件未改。")
+            return 1
         print(f"[OK] L1 已写入 {tgt}")
     if rc_hook == 0:
         print("卸载：`core.py uninstall --agent " + a.agent + " --apply`")
@@ -626,15 +830,24 @@ def cmd_install(a) -> int:
 
 def cmd_uninstall(a) -> int:
     tgt = resolve_target(a.agent, a.target)
-    if tgt is None or not tgt.exists():
-        print(f"目标不存在：{tgt}")
+    if tgt is None:
+        print(f"未知 agent：{a.agent}")
         return 2
-    old = _read(tgt)
+    if not tgt.exists():
+        print(f"目标不存在：{tgt}（无需卸载）")
+        return 0
     try:
+        old, _enc = _read_enc(tgt)
+    except UnicodeDecodeError:
+        _enc_err(tgt)
+        return 2
+    try:
+        span = find_block(old)
         new = remove_block(old)
     except ValueError as e:
         print(f"[!!] {e}")
         return 2
+    _created = span is not None and CREATED_TAG in old[span[0]: span[0] + 200]
     print(f"目标 : {tgt}\n结果 : {'将删除块' if new != old else '未发现块（无事可做）'}")
     rc_hook = 0
     if not a.no_git_hook:
@@ -645,8 +858,16 @@ def cmd_uninstall(a) -> int:
         print("（dry-run：未写。加 --apply 才会写）")
         return rc_hook
     if new != old:
-        _write(tgt, new)
-        print("[OK] 已卸载（用户原有内容未动）")
+        try:
+            if _created and new == "":
+                tgt.unlink()
+                print("[OK] 已卸载并删除安装时新建的文件（原本不存在）")
+            else:
+                _write(tgt, new, _enc)
+                print("[OK] 已卸载（用户原有内容未动）")
+        except OSError as e:
+            print(f"[!!] 无法写入 {tgt}：{e}\n   临时文件已清理；原文件未改。")
+            return 1
     return rc_hook
 
 
@@ -661,36 +882,61 @@ def cmd_status(a) -> int:
     print(f"       English：{len(_en)} 条（来自 {guidelines_dir('en')}）"
           if _en else f"       English：**缺失**（{guidelines_dir('en')} 不存在或为空）")
     print("-" * 60)
-    block = render_block("zh")
+    rc = 0
+    order, groups = [], {}
     for agent in supported_agents():
         tgt = resolve_target(agent, a.target if agent in ("generic", "cursor") else None)
         if tgt is None:
             continue
+        key = str(tgt)
+        if key not in groups:
+            groups[key] = {"tgt": tgt, "names": []}
+            order.append(key)
+        groups[key]["names"].append(agent)
+    for key in order:
+        g = groups[key]
+        tgt = g["tgt"]
+        label = "/".join(g["names"])
         if not tgt.exists():
-            print(f"  {agent:<9} {tgt}  —— 文件不存在（未安装）")
+            print(f"  {label:<15} {tgt}  —— 文件不存在（未安装）")
             continue
         try:
-            span = find_block(_read(tgt))
+            txt = _read(tgt)
+            span = find_block(txt)
+        except UnicodeDecodeError:
+            print(f"  {label:<15} {tgt}  [!!] 不是 UTF-8 / UTF-16 文本（无法读取）")
+            rc = 1
+            continue
         except ValueError as e:
-            print(f"  {agent:<9} {tgt}  [!!] {e}")
+            print(f"  {label:<15} {tgt}  [!!] {e}")
+            rc = 1
             continue
         if span is None:
-            print(f"  {agent:<9} {tgt}  —— 无块（未安装）")
+            print(f"  {label:<15} {tgt}  —— 无块（未安装）")
             continue
-        cur = _read(tgt)[span[0]: span[1]]
-        same = cur.strip() == block.strip()
-        print(f"  {agent:<9} {tgt}  —— [OK] 已装{'（与 guidelines 一致）' if same else '（⚠ 与 guidelines 不一致，跑 sync）'}")
-    return 0
+        cur = txt[span[0]: span[1]]
+        # 用块里实际记的 lang / teams 去比对（否则英文块或 never 策略会被误报「不一致」）
+        same = _norm_block(cur) == render_block(lang_of(cur), teams_of(cur)).strip()
+        if not same:
+            rc = 1
+        print(f"  {label:<15} {tgt}  —— [OK] 已装{'（与 guidelines 一致）' if same else '（⚠ 与 guidelines 不一致，跑 sync）'}")
+    return rc
 
 
 def _redact(p: Path | str) -> str:
-    """把家目录前缀换成 `~` —— **路径本身就可能带用户名**，这是最容易漏的泄漏面。"""
-    s = str(p)
-    for home in {str(Path.home()), os.path.expanduser("~")}:
-        if home and s.startswith(home):
+    """把家目录前缀换成 `~`，并把任何路径里的用户名段换成 `<user>` —— **路径本身就可能带用户名**。
+
+    ⚠ 1.5.4：旧实现只做**大小写敏感**的 `Path.home()` 前缀替换 ⇒ Windows 上小写盘符路径
+    （`c:/users/<user>/...`）或家目录之外的 `/Users/<name>/...` 原样泄漏。
+    """
+    s = str(p).replace("\\", "/")
+    home = str(Path.home()).replace("\\", "/").rstrip("/")
+    if home:
+        hit = s.lower().startswith(home.lower()) if os.name == "nt" else s.startswith(home)
+        if hit:
             s = "~" + s[len(home):]
-            break
-    return s.replace("\\", "/")
+    s = re.sub(r"(?i)((?:[a-z]:)?/(?:Users|home)/)[^/]+", r"\1<user>", s)
+    return s
 
 
 def _sha(text: str) -> str:
@@ -705,11 +951,10 @@ def cmd_report(a) -> int:
     那个文件里可能有**别人的私密内容**（提示词、内部路径、项目信息）。
 
     ⇒ 规则：
-      ✅ 带：版本 / 系统 / Python 版本 / **装了哪几层** / 目标的**路径**（家目录已替换为 `~`）
-            / 块**是否存在** / 块的**长度与哈希**（判断"是否与发布版一致"）/ 各层自检结果
+      ✅ 带：版本 / 系统 / Python 版本 / **装了哪几层** / 目标的**路径**（家目录→`~`，用户名段→`<user>`）
+            / 文件是否存在、是否可写 / 块**是否存在** / 块的**长度与哈希**（判断"是否与发布版一致"）
+            / L2 钩子状态
       ⛔ 不带：文件的**任何内容** / 环境变量的**值** / 用户名 / 主机名 / 项目文件清单
-
-    ⇒ 判据：**如果一个字段会让第三方推断出「这个人是谁 / 在做什么项目」，它就不该进这个包。**
     """
     print(f"# agent-lessons diagnostic report")
     print()
@@ -717,32 +962,51 @@ def cmd_report(a) -> int:
     print(f"- os: {platform.system()} {platform.release()} ({platform.machine()})")
     print(f"- python: {platform.python_version()}")
     print(f"- guidelines: zh={len(load_guidelines('zh'))} en={len(load_guidelines('en'))} "
-          f"parity={'ok' if {n for n,_,_ in load_guidelines('zh')} == {n for n,_,_ in load_guidelines('en')} else 'MISMATCH'}")
+          f"parity={'ok' if {n for n, _, _ in load_guidelines('zh')} == {n for n, _, _ in load_guidelines('en')} else 'MISMATCH'}")
     print()
     print("## layers per agent")
+    order, groups = [], {}
     for agent in supported_agents():
         tgt = resolve_target(agent, a.target if agent in ("generic", "cursor") else None)
         if tgt is None:
             continue
-        row = [f"- **{agent}**"]
+        key = str(tgt)
+        if key not in groups:
+            groups[key] = {"tgt": tgt, "names": []}
+            order.append(key)
+        groups[key]["names"].append(agent)
+    for key in order:
+        g = groups[key]
+        tgt = g["tgt"]
+        row = [f"- **{' / '.join(g['names'])}**"]
         row.append(f"  - target: `{_redact(tgt)}`")
         row.append(f"  - file exists: {tgt.exists()}")
         if tgt.exists():
             try:
-                span = find_block(_read(tgt))
+                row.append(f"  - writable: {os.access(tgt, os.W_OK)}")
+            except Exception:
+                pass
+            try:
+                txt = _read(tgt)
+                span = find_block(txt)
+            except UnicodeDecodeError:
+                row.append("  - block: **UNREADABLE** (not UTF-8 / UTF-16 text)")
             except ValueError as e:
                 row.append(f"  - block: **BROKEN** ({e})")
             else:
                 if span is None:
                     row.append("  - block: absent")
                 else:
-                    cur = _read(tgt)[span[0]: span[1]]
-                    # ⚠ 必须用**块里实际记的策略**去比对。用默认值比 ⇒ 用户选了 `never`
-                    #   而块本身是对的，这里照样报 matches-source=False
-                    #   —— **一个纯由我这次改动引入的假阳性**。
-                    same = cur.strip() == render_block("zh", teams_of(cur)).strip()
+                    cur = txt[span[0]: span[1]]
+                    # ⚠ 必须用**块里实际记的** teams / lang 去比对（否则英文块或 never 策略会假报不一致）。
+                    same = _norm_block(cur) == render_block(lang_of(cur), teams_of(cur)).strip()
                     row.append(f"  - block: present, {len(cur)} chars, sha256={_sha(cur)}, "
                                f"matches-source={same}")
+        else:
+            try:
+                row.append(f"  - parent writable: {os.access(tgt.parent, os.W_OK)}")
+            except Exception:
+                pass
         print("\n".join(row))
     print()
     print("## L2 git commit hook")
@@ -751,11 +1015,11 @@ def cmd_report(a) -> int:
     if gd is None:
         print(f"- repo: none (scanned from `{_redact(proj)}`)")
     else:
-        dst = gd / "hooks" / "pre-commit"
-        ours = dst.exists() and HOOK_MARK in dst.read_text(encoding="utf-8", errors="replace")
+        dst = _hook_path(proj)
+        ours = dst is not None and dst.exists() and HOOK_MARK in dst.read_text(encoding="utf-8", errors="replace")
         src = ROOT / HOOK_SRC_REL
-        print(f"- hook: exists={dst.exists()} ours={ours}")
-        if dst.exists() and src.exists():
+        print(f"- hook: exists={bool(dst and dst.exists())} ours={ours}")
+        if dst and dst.exists() and src.exists():
             same = dst.read_text(encoding="utf-8", errors="replace") == src.read_text(encoding="utf-8")
             print(f"- hook matches shipped source: {same}")
     print()
@@ -764,7 +1028,8 @@ def cmd_report(a) -> int:
     print()
     print("---")
     print("This bundle contains **no file contents, no environment values, and no "
-          "username/hostname** — only structure. Paths have the home directory replaced by `~`.")
+          "username/hostname** — only structure. Paths have the home directory replaced by `~` "
+          "and user-name segments by `<user>`.")
     return 0
 
 
@@ -843,15 +1108,36 @@ def cmd_selfcheck(a) -> int:
     _g = _d / "guidelines"; _g.mkdir()
     (_g / "99-x.md").write_text(
         "# 多行判据\n\n判据：第一段，\n第二段收尾。\n\n尾注。\n", encoding="utf-8")
+    # ⚠ 1.5.4 喂靶：判据段之后**隔一个空行的围栏代码块**也必须被收下 ——
+    #   旧实现遇空行就 break ⇒ 准则 29–32 的注入块停在「：」/「——」的半句。
+    #   这条在旧代码上**会红**（已知坏样本），所以它不是恒真的。
+    (_g / "98-code.md").write_text(
+        "# 围栏判据\n\n判据：先写成下面两种形状之一：\n\n```\nstop_when: a = 0\nstop_when: b = 0\n```\n\n尾注。\n",
+        encoding="utf-8")
+    # ⚠ 喂靶的反方向：围栏**不**紧跟判据段（中间隔了一节正文）⇒ 不得把正文并进判据。
+    (_g / "97-late-fence.md").write_text(
+        "# 远围栏\n\n判据：一句话。\n\n## 为什么\n\n```\nnot part of criterion\n```\n",
+        encoding="utf-8")
     _save = GUIDELINES
     globals()["GUIDELINES"] = _g
     try:
         _c = load_guidelines()
-        _ok = bool(_c) and _c[0][2] == "第一段， 第二段收尾。"
+        _c0 = next((x for x in _c if x[0] == "99"), None)
+        _c1 = next((x for x in _c if x[0] == "98"), None)
+        _c2 = next((x for x in _c if x[0] == "97"), None)
+        _ok = bool(_c0) and _c0[2] == "第一段， 第二段收尾。"
+        _ok_code = bool(_c1) and _c1[2] == "先写成下面两种形状之一： stop_when: a = 0 ; stop_when: b = 0"
+        _ok_late = bool(_c2) and _c2[2] == "一句话。"
     finally:
         globals()["GUIDELINES"] = _save
     print(f"    {'[OK]' if _ok else '[!!]'} 多行判据：续行被收全（不得截成半句）")
+    print(f"    {'[OK]' if _ok_code else '[!!]'} 围栏判据：紧随判据段的代码块被收下（30/31 不再半句）")
+    print(f"    {'[OK]' if _ok_late else '[!!]'} 远围栏：正文里的代码块不得混进判据")
     if not _ok:
+        bad += 1
+    if not _ok_code:
+        bad += 1
+    if not _ok_late:
         bad += 1
 
     print("[2] 块操作（纯函数，用合成样本喂靶）")
@@ -888,6 +1174,11 @@ def cmd_selfcheck(a) -> int:
         ("安装 → 卸载 ⇒ 还原用户原文（不残留分隔空行）", "用户内容\n",
          lambda t: remove_block(apply_block(t, BLK1)),
          lambda r: r == "用户内容\n"),
+        # ⚠ 1.5.4：围栏代码块里的**标记示例**不是块 —— 既不得被替换，也不得被卸载删掉
+        ("围栏里的标记示例不算块（示例原样保留）",
+         "doc:\n```\n<!-- agent-lessons:BEGIN v1.0.0 -->\nexample\n<!-- agent-lessons:END -->\n```\n",
+         lambda t: remove_block(apply_block(t, BLK1)),
+         lambda r: r == "doc:\n```\n<!-- agent-lessons:BEGIN v1.0.0 -->\nexample\n<!-- agent-lessons:END -->\n```\n"),
     ]
     for name, src, fn, ok in cases:
         try:
@@ -897,6 +1188,29 @@ def cmd_selfcheck(a) -> int:
             good = "拒绝" in name
         print(f"    {'[OK]' if good else '[!!]'} {name}")
         if not good:
+            bad += 1
+    # ⚠ 1.5.4 喂靶：**文件级**逐字节往返 —— 上面 `cases` 只用合成字符串，
+    #   抓不到 `_read/_write` 的换行翻译（Windows 上 LF→CRLF；POSIX 上 CRLF→LF）。
+    #   旧实现在 LF 文件（Windows）或 CRLF 文件（POSIX）上会红 ⇒ 不是恒真判据。
+    print("[2.1] 文件级往返（逐字节）：_read/_write 不得翻译行尾（准则 32）")
+    _rt = Path(_tf.mkdtemp())
+    for _name, _raw in [
+        ("LF 两行", b"line one\nline two\n"),
+        ("CRLF 两行", b"line one\r\nline two\r\n"),
+        ("LF 无尾换行", b"line one\nline two"),
+        ("CRLF 无尾换行", b"line one\r\nline two"),
+        ("混用行尾", b"a\r\nb\nc"),
+        ("空文件", b""),
+    ]:
+        _f = _rt / (_name + ".md")
+        _f.write_bytes(_raw)
+        _new = apply_block(_read(_f), BLK1)
+        _write(_f, _new)
+        _idem = (_read(_f) == _new) and (apply_block(_read(_f), BLK1) == _new)
+        _write(_f, remove_block(_read(_f)))
+        _good = (_f.read_bytes() == _raw) and _idem
+        print(f"    {'[OK]' if _good else '[!!]'} 安装→卸载 逐字节还原：{_name}")
+        if not _good:
             bad += 1
     print("[2.5] agent teams 策略（三值，且升级无损）")
     # ⚠ 准则 10：每条都要有一个**已知会失败**的方向，否则恒真。
@@ -909,6 +1223,13 @@ def cmd_selfcheck(a) -> int:
             len({render_block("zh", t) for t in TEAMS_POLICIES}) == len(TEAMS_POLICIES),
         "策略只写进 BEGIN 行**和**正文各一处":
             all(render_block("zh", t).count(f"teams={t}") == 1 for t in TEAMS_POLICIES),
+        # ⚠ 1.5.4：lang 往返 + 老块无 lang 属性 ⇒ zh（升级无损）
+        "lang 往返：en 块读回 en，zh 块读回 zh":
+            lang_of(begin_line("ask", "en")) == "en" and lang_of(begin_line("ask", "zh")) == "zh",
+        "老块（无 lang 属性）⇒ 取默认 zh": lang_of("<!-- agent-lessons:BEGIN v1.0.0 -->") == "zh",
+        "lang=en 只写进 BEGIN 行一处":
+            render_block("en", "ask").count("lang=en") == 1 and "lang=en" not in render_block("zh", "ask"),
+        "英文块 ≠ 中文块": render_block("en", "ask") != render_block("zh", "ask"),
     }
     # ⚠ 交互询问那一支**必须被喂**：它原来写在 `cmd_install` 里，用管道测不到
     #   （造不出真 TTY）⇒ 会成为"没被喂过的分支"。抽成 `ask_teams()` 就是为了这个。
@@ -1065,6 +1386,11 @@ def cmd_selfcheck(a) -> int:
                     print(f"         · {_x}")
                 if _pb:
                     bad += 1
+                # ⚠ 1.5.4：喂靶也接进来（docs/03 早就写着「带四条喂靶」，而此前只在 --selftest 跑）
+                _selfb = _m.selftest(README_ANCHOR)
+                if _selfb:
+                    bad += _selfb
+
             except Exception as _e:      # 文件在、但坏了 ⇒ 同样报出来
                 print(f"    [!!] CN↔TW 反引号检查**没能跑**：{_e}")
                 bad += 1
@@ -1124,7 +1450,7 @@ def cmd_selfcheck(a) -> int:
         elif _bad:
             print(f"    [!!] README 里有**过期**的版本声明 {sorted(_bad)}，"
                   f"而 VERSION = {_expect}")
-            print(f"         ⇒ 改成 `{_expect}`（README 一般三处：en / zh / TW）")
+            print(f"         ⇒ 改成 `{_expect}`（README 一般四处：en / zh-CN / zh-TW / ja）")
             bad += 1
         else:
             print(f"    [OK] README 的版本声明与 VERSION 一致（{_expect}）；喂靶通过")
@@ -1231,8 +1557,10 @@ def main() -> int:
     def common(p):
         p.add_argument("--agent", default="claude", choices=supported_agents())
         p.add_argument("--target", default=None,
-                       help="装到哪个项目目录（L1 的 AGENTS.md 与 L2 的 git 钩子都以它为根；默认当前目录）")
-        p.add_argument("--lang", default="zh", choices=["zh", "en"])
+                       help="项目根目录：只影响 cursor/generic 的 L1 目标文件（<target>/AGENTS.md）与 L2 git 钩子；"
+                            "claude/codex 的 L1 永远写各自的用户级文件（--target 不改道）；默认当前目录")
+        p.add_argument("--lang", default=None, choices=["zh", "en"],
+                       help="注入块的语言：zh（首次默认）/ en。不给则沿用已有块的语言。")
         # ⚠ `default=None`（不是 TEAMS_DEFAULT）—— 让「没给」与「给了 ask」**可区分**：
         #   没给 ⇒ 沿用它已有的选择（升级无损）；给了 ⇒ 就用给的。
         p.add_argument("--teams", default=None, choices=list(TEAMS_POLICIES),

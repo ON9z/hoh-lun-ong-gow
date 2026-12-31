@@ -1,6 +1,6 @@
 # "Fresh" is not a reason to keep a guard — "still reachable" is
 
-判据：**Before I argue 【it cannot be deleted】 because "this guard has a real, recent incident behind it" —**
+判据：**Before I argue it cannot be deleted because "this guard has a real, recent incident behind it" —**
 **did I ask "**can that incident still happen today**"?** ⚠ Cannot answer ⇒ **I have taken "it was right to add" for "it is right to keep"**.
 
 **⇒ Why**: **an incident provenance proves the PAST, ⛔ not REACHABILITY.**
@@ -12,7 +12,7 @@ the write entry that produced it was removed / narrowed / made read-only, or the
 ⚠ **The other half is just as wrong**: I also may **not** delete a guard because "it looks duplicated"
 — ⚠ **I must first inject the real sample and see whether it is still caught by another guard**.
 
-**实例 (single-operator single-machine automated system, 2026-09-29)**:
+**Instance (single-operator single-machine automated system, 2026-09-29)**:
 The user ruled "**should there be this many guards (I think there is a defect), streamline it**". ⭐ After measuring the 12 guards I wrote:
 
 > (M1) ⭐ **deleting a guard is unsafe here** — because **all 12 have real incident provenance, and it is recent** ⇒ ⚠ removing any one may reopen a hole I just paid for ✓
@@ -29,7 +29,7 @@ The user ruled "**should there be this many guards (I think there is a defect), 
 ⭐ In other words: **I used one dimension ("provenance"), while deleting a guard needs a different one ("reachability")** —
 ⚠ the two **look cognate** (both are about that incident), **but one is a proxy for the other**.
 
-**⇒ 做法**:
+**⇒ How to apply**:
 
 ① **Before deleting any guard**, ask the four questions above (①–④) of **each** of its incidents.
    ⚠ **If you cannot answer any one of them, keep it.**

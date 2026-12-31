@@ -1,0 +1,77 @@
+agent-lessons v1.5.4 — 2027-01-01
+=================================
+
+WHAT CHANGED
+  * Byte-exact install/uninstall (guideline 32 turned on the installer itself).
+    - `_read` / `_write` no longer go through text-mode newline translation:
+      on Windows an LF config file was silently rewritten to CRLF (and on POSIX a
+      CRLF file to LF) — install -> uninstall did NOT restore the original bytes.
+    - `apply_block` / `remove_block` are now EOL-aware (LF, CRLF, mixed) and
+      `BEGIN_RE` / `END_RE` tolerate the CR of CRLF without consuming it.
+    - `--lang en` is remembered (`lang=en` in the BEGIN marker), so a later
+      `sync`/`install` without `--lang` no longer flips an English block back to Chinese.
+  * Derived block no longer truncates criteria at a fenced code block.
+    - `load_guidelines()` now includes a fenced block that immediately follows the
+      `判据：` paragraph. Before: guidelines 30 and 31 were injected as half
+      sentences ("must take one of these two shapes:" / "check once, before
+      running —") with the shapes/expression missing; 32 now carries its example.
+  * Installer robustness / privacy / hooks.
+    - Linked worktrees: hook now installed in the common dir (was installed where git never runs it).
+    - Pre-commit hook: core.quotepath=false so non-ASCII filenames are not skipped by the
+      big-file/marker checks; marker check whitespace-safe (already in v1.5.4 draft).
+    - report: redacts /Users/<name>, /home/<name> (any case) to <user>; adds writable fields;
+      status/report dedupe cursor+generic when they alias the same file.
+    - Encodings: UTF-8 BOM / UTF-16 LE-BE BOM round-trip byte-exact; GBK & co. refused with a
+      clear message (exit 2, no traceback, file unchanged); read-only target -> clean error,
+      no .tmp left.
+    - Fenced code blocks: marker examples inside ``` are not treated as the real block; selfcheck
+      feed-target added.
+    - Uninstall removes a file that install created (created=1 marker) instead of leaving 0 bytes.
+    - status exits 1 on drift/broken marker; uninstall on a missing target exits 0; identical hook
+      is not rewritten; --target help text corrected.
+    - tools/leak_scan.py no longer suppresses real home-path hits whose context contains "someone";
+      new tests/test_leak_scan.py.
+    - tools/check_lang_backticks.py feed cases now run inside selfcheck [3]; docs/03 §4/§6 and
+      README aligned with actual installer behaviour; English guidelines 24-28 de-Chinesed.
+    - install/install.cmd: python fallbacks check >=3.8; restores the code page.
+
+  * Cross-platform / all-user fixes.
+    - `tests/test_precommit_hook.py` no longer crashes with UnicodeEncodeError on
+      a GBK Windows console (`python tests/test_precommit_hook.py` now works as written).
+    - `hooks/pre-commit`: the marker check split filenames on spaces, so an
+      "a b.md" with an unmatched BEGIN marker was silently skipped. Now `while read`.
+      Also fixed `grep -c ... || echo 0` producing "0\n0", and awk path truncation.
+    - New `tests/test_installer_roundtrip.py` (end-to-end, real subprocesses).
+  * Docs / release hygiene.
+    - README: fixed "12 engineering guidelines" -> 32; added repository map,
+      `--agent` target table, `--lang` / `--target` notes, PowerShell
+      `-ExecutionPolicy Bypass`, the real test commands, FAQ, Citation, and a
+      new Japanese section (same file, anchor #ja).
+    - Added `CITATION.cff`, CI workflow (Ubuntu / Windows / macOS), issue-template
+      wording fixes. VERSION 1.5.3 -> 1.5.4; v1.5.3 merged to main and tagged.
+
+WHY IT MATTERS
+  The installer promised "exact uninstall" and the guidelines were injected into
+  agent configs "every session". Both were only as true as the bytes on disk:
+  an LF config could not be restored on Windows, an English block could flip back
+  to Chinese on the next sync, and two rules reached the agent with their defining
+  half missing. Each fix now has a known-bad feed-target in `selfcheck` / `tests/`.
+
+FILES TOUCHED
+  install/core.py · hooks/pre-commit · tests/test_precommit_hook.py
+  tests/test_installer_roundtrip.py (new) · tests/test_leak_scan.py (new) · tools/*.py
+  docs/03-portable-mechanism-design*.md · guidelines/en/24-28 · README.md · CHANGELOG.md · AGENTS.md
+  CITATION.cff (new) · .github/workflows/selfcheck.yml (new) · .github/ISSUE_TEMPLATE/*
+  releases/v1.5.4.txt
+
+HOW TO VERIFY
+  python -X utf8 install/core.py selfcheck
+  python -X utf8 tests/test_precommit_hook.py
+  python -X utf8 tests/test_installer_roundtrip.py
+  python -X utf8 tools/check_lang_backticks.py
+  python -X utf8 tools/check_lang_backticks.py --selftest
+  python -X utf8 tools/leak_scan.py
+  python -X utf8 tests/test_leak_scan.py
+
+VENDOR NEUTRAL
+  No model or vendor is named, required, or assumed.

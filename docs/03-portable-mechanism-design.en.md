@@ -76,23 +76,25 @@ The installer **does not assume** host capabilities; it **probes** them, then **
 what it can**, and reports the result faithfully.
 
 ```
-Probe order (every step may fail; on failure, degrade — never exit with an error):
-  ① Host identity         infer the vendor from environment variables / known config directories
-  ② L1's target file      what is the project-level / user-level config file path for this host,
-                          and does it exist
-  ③ L3's hook capability  does this host have a hook config that can be written to; **do not
-                          guess — look it up in the known list**
-  ④ L2's availability     is the current directory (or the given directory) a git repository
-  ⑤ L4's availability     is there a scheduled task that can be registered (this layer is
-                          **not installed by default**, only suggested)
+What the CURRENT installer (v1.5.4) actually probes / does:
+  ① Host identity         explicit: --agent claude|codex|cursor|generic (no auto-detection
+                          beyond the CLAUDE_CONFIG_DIR / CODEX_HOME env vars for ②)
+  ② L1's target file      path per agent + whether it exists / is readable / is writable
+  ④ L2's availability     is the target directory inside a git repository (worktree-aware);
+                          if not: prints "this layer cannot be installed" and continues
+  ③ L3's hook capability  NOT probed in the current installer — design requirement only
+  ⑤ L4's availability     NOT probed in the current installer — design requirement only
 ```
 
-**⇒ The output must be a table of "what was installed / what was not / why"**, not a vague
-"installation succeeded".
+**⇒ The output is a per-layer list of "what was installed / what was not / why"** (each line
+starts with `[OK]` / `[--]`), not a vague "installation succeeded". The current installer
+implements L0 (text) + L1 (the marked block) + L2 (the git hook); L3/L4 remain design targets
+for hosts that need them.
 
 > **The criterion: "If it dies / it doesn't run / it gets cut off, who knows?"**
-> The installer **must answer this question itself** — `status` must be able to say **whether
-> each layer is currently alive or dead**.
+> `status` says whether the L1 block is installed and matches the guidelines (and exits 1 on
+> drift or a broken marker); `report` additionally reports whether the L2 hook exists and
+> matches the shipped source.
 
 ---
 
@@ -245,9 +247,9 @@ signal-to-noise problem.
 
 **=> This time it worked because of the act of handing someone the diff -- not because of any guard.**
 
-**=> It is now part of `selfcheck`** (the last item in section `[3]`), with four feed cases -- one
-of which targets the most damaging failure: **the machine token `判据：` converted to `判據：`
-=> `startswith` silently stops working.**
+**=> It is now part of `selfcheck`** (section `[3]`: `problems()` on the live README, plus its
+`selftest()` with four feed cases) -- one of the feed cases targets the most damaging failure:
+**the machine token `判据：` converted to `判據：` => `startswith` silently stops working.**
 
 **=> So state the boundary honestly:**
 > **A machine can verify "the two shapes match"; it cannot verify "the two say the same thing."**
@@ -296,11 +298,12 @@ paths, project information).
 
 **⇒ Design rules for the diagnostic bundle:**
 ```
-✅ May include: version number / OS and Python version / **which layers are installed** /
-          the target's **path** and **whether it is writable**
-          / whether the block exists / the block's **length and hash** (for judging "whether it
-          matches the released version")
-          / **self-check results** per layer (pass/fail)
+✅ May include: version number / OS and Python version / guideline count + zh-en parity /
+          per-agent targets: the **path** (home → ~, user-name segments → <user>), exists,
+          writable / the block: absent, or present with **length, sha256, matches-source**
+          / L2 hook: exists, ours, matches shipped source
+          (per-layer selfcheck results are NOT in the bundle — run `selfcheck` locally and
+          paste only the summary lines if it fails)
 ⛔ Never include: **any content** of the file / the **values** of environment variables /
           username / hostname / the project's file list
 ```

@@ -36,13 +36,15 @@ ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 SIZE_LIMIT_KB="${AGENT_LESSONS_MAX_KB:-5120}"
 
 staged_files() {
-  git diff --cached --name-only --diff-filter=ACM 2>/dev/null
+  # ⚠ 1.5.4: `core.quotepath=false` so non-ASCII names come out raw (not "b/\344\270\255");
+  #   otherwise `[ -f "$f" ]` is false for 中文.md and the big-file / marker checks skip it.
+  git -c core.quotepath=false diff --cached --name-only --diff-filter=ACM 2>/dev/null
 }
 
 # Staged *added* lines, as `path<TAB>lineno<TAB>text`, minus allow-listed lines.
 staged_added_lines() {
-  git diff --cached -U0 2>/dev/null | awk -v allow="$ALLOW" '
-    /^\+\+\+ / { f=$2; sub(/^b\//,"",f); ln=0; next }
+  git -c core.quotepath=false diff --cached -U0 2>/dev/null | awk -v allow="$ALLOW" '
+    /^\+\+\+ / { f=$0; sub(/^\+\+\+ /,"",f); sub(/^b\//,"",f); sub(/\t$/,"",f); ln=0; next }
     /^@@/ {
       # @@ -a,b +c,d @@  -> c is the new-file start
       match($0, /\+[0-9]+/); ln = substr($0, RSTART+1, RLENGTH-1) + 0; next
@@ -95,13 +97,19 @@ fi
 
 # ---------------------------------------------------------------- 4. markers
 bad=""
-for f in $(staged_files); do
+# ⚠ 1.5.4：`for f in $(staged_files)` 会按空格拆文件名 —— 名为 "a b.md" 的未闭合标记
+#   文件被拆成 "a" 与 "b.md"，两个都不存在 ⇒ 整条检查**静默跳过**（实测：带空格文件名
+#   的未配对标记提交未被拦下，而无空格同内容被拦）。改用 `while IFS= read -r f`。
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
   case "$f" in *.md|*.txt|*.mdc) ;; *) continue ;; esac
   [ -f "$f" ] || continue
-  b=$(grep -c 'agent-lessons:BEGIN' "$f" 2>/dev/null || echo 0)
-  e=$(grep -c 'agent-lessons:END' "$f" 2>/dev/null || echo 0)
+  b=$(grep -c 'agent-lessons:BEGIN' "$f" 2>/dev/null) || b=0
+  e=$(grep -c 'agent-lessons:END' "$f" 2>/dev/null) || e=0
   [ "$b" != "$e" ] && bad="$bad      $f  (BEGIN=$b END=$e)\n"
-done
+done <<EOF
+$(staged_files)
+EOF
 if [ -n "$bad" ]; then
   echo "  unmatched agent-lessons markers:"; printf '%b' "$bad"
   report "unmatched block markers -- run: install/core.py status"

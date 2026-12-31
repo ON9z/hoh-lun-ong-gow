@@ -28,6 +28,15 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 HOOK_SRC = HERE.parent / "hooks" / "pre-commit"
 
+# ⚠ 1.5.4：Windows 默认控制台是 GBK，而用例名里有 "⇒" —— 不设 UTF-8 时
+#   `python tests/test_precommit_hook.py` 会在打印第 7 个用例时 UnicodeEncodeError 崩掉
+#   （与 install/core.py 里 165–177 行的修法一致：reconfigure + errors="replace"）。
+for _s in ("stdout", "stderr"):
+    try:
+        getattr(sys, _s).reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
 
 def _git(cwd: Path, *args: str, env: dict | None = None) -> subprocess.CompletedProcess:
     e = dict(os.environ)
@@ -73,6 +82,11 @@ BLOCK_CASES = [
     #   差点只测「没装 selfcheck 的项目不受影响」——那半边**恒绿**（跳过分支永远不会红）。
     #   ⇒ 双向夹逼：stub 退 1 **必须拦**，退 0 **必须放**（准则 05）。
     ("仓库自检失败 ⇒ 拦下", {"install/core.py": "import sys\nsys.exit(1)\n"}),
+    # ⚠ 1.5.4：带空格的文件名 —— 旧钩子的 `for f in $(staged_files)` 会按空格拆分 ⇒ 静默跳过
+    ("带空格文件名：标记不成对", {"a b.md": "# t\n<!-- agent-lessons:BEGIN v1.0.0 -->\nx\n"}),
+    # ⚠ 1.5.4：非 ASCII 文件名 —— 旧钩子没带 `-c core.quotepath=false`，git 输出 C-转义路径
+    #   （"b/\344\270\255..."），`[ -f "$f" ]` 为假 ⇒ 标记检查/大文件检查静默跳过
+    ("中文文件名：标记不成对", {"中文标记.md": "# t\n<!-- agent-lessons:BEGIN v1.0.0 -->\nx\n"}),
 ]
 
 # ── 不该被拦下的（must pass）────────────────────────────────────────────────
@@ -92,6 +106,7 @@ PASS_CASES = [
     # ⚠ 能力探测：**绝大多数用户项目没有 install/core.py**，这一支必须**静默跳过**
     #   且不报任何东西 —— 否则就是给每个用户报假阳性，逼他们去用 --no-verify。
     ("无 install/core.py ⇒ 自检静默跳过", {"a.txt": "普通内容\n"}, "self-check"),
+    ("带空格文件名：干净内容", {"a b.txt": "hello\n"}),
 ]
 
 
@@ -130,6 +145,13 @@ def main() -> int:
             print(f"  {'[OK]' if ok else '[!!]'} {name}   rc={rc}")
             if not ok and out.strip():
                 print("      " + out.strip().splitlines()[-1][:120])
+
+        # ⚠ 1.5.4：非 ASCII 文件名的大文件检查（用 AGENT_LESSONS_MAX_KB=1 把阈值降到 1KB，快）
+        rc, _ = _commit(_fresh_repo(tmp), {"中文大文件.bin": "x" * 3000},
+                        env={"AGENT_LESSONS_MAX_KB": "1"})
+        ok = rc != 0
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} 中文文件名：大文件被拦（AGENT_LESSONS_MAX_KB=1）   rc={rc}")
 
         print("== 逃生口 ==")
         repo = _fresh_repo(tmp)

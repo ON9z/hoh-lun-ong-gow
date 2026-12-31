@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""端到端安装器测试：真子进程、真文件、真退出码。
+
+为什么与 selfcheck 的 [2.1] 分开：selfcheck 测的是纯函数 + `_read/_write`；
+这里从**命令行**再走一遍 —— 中间还隔着参数解析、`resolve_target`、环境变量与退出码。
+覆盖的已知坏形状（每条都对应一个修过的缺陷）：
+  · LF 原文件在 Windows 上被 `read_text/write_text` 翻成 CRLF（装卸不能逐字节还原）
+  · CRLF 原文件在 POSIX 上被翻成 LF
+  · `--lang en` 之后一次不带 `--lang` 的 `sync/install` 把块悄悄换回中文
+  · 畸形标记（只有 BEGIN）必须被拒绝、文件不得被改动
+  · 项目路径带空格
+  · L2 钩子：装进 `<target>/.git/hooks/pre-commit`；`--no-git-hook` 不写
+
+运行：python tests/test_installer_roundtrip.py   （退出码 0 = 全过）
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+for _s in ("stdout", "stderr"):
+    try:
+        getattr(sys, _s).reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parent / "install" / "core.py"
+
+
+def run(args, env_extra=None, cwd=None):
+    e = dict(os.environ)
+    if env_extra:
+        e.update(env_extra)
+    return subprocess.run([sys.executable, "-X", "utf8", str(CORE), *args],
+                          capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", env=e, cwd=str(cwd) if cwd else None)
+
+
+def fresh():
+    d = Path(tempfile.mkdtemp(prefix="al-inst-"))
+    (d / "claude").mkdir()
+    (d / "codex").mkdir()
+    (d / "proj space").mkdir()
+    env = {"CLAUDE_CONFIG_DIR": str(d / "claude"), "CODEX_HOME": str(d / "codex")}
+    return d, env
+
+
+def main() -> int:
+    bad = 0
+    d, env = fresh()
+    try:
+        target = d / "claude" / "CLAUDE.md"
+
+        # 1) 逐字节往返：dry-run 不写；apply 写入；二次 apply 幂等；uninstall 逐字节还原
+        for name, raw in [
+            ("LF 两行", b"line one\nline two\n"),
+            ("CRLF 两行", b"line one\r\nline two\r\n"),
+            ("LF 无尾换行", b"line one\nline two"),
+            ("CRLF 无尾换行", b"line one\r\nline two"),
+            ("空文件", b""),
+        ]:
+            target.write_bytes(raw)
+            r0 = run(["install", "--agent", "claude", "--no-git-hook"], env, d)
+            dry_same = target.read_bytes() == raw
+            r1 = run(["install", "--agent", "claude", "--no-git-hook", "--apply"], env, d)
+            after = target.read_bytes()
+            has_blk = b"agent-lessons:BEGIN" in after and b"# \xe5\xb7\xa5\xe7\xa8\x8b\xe5\x87\x86\xe5\x88\x99" in after
+            r2 = run(["install", "--agent", "claude", "--no-git-hook", "--apply"], env, d)
+            idem = target.read_bytes() == after
+            r3 = run(["uninstall", "--agent", "claude", "--no-git-hook", "--apply"], env, d)
+            restored = target.read_bytes() == raw
+            ok = (r0.returncode == 0 and dry_same and r1.returncode == 0 and has_blk
+                  and r2.returncode == 0 and idem and r3.returncode == 0 and restored)
+            bad += 0 if ok else 1
+            print(f"  {'[OK]' if ok else '[!!]'} 安装→幂等→卸载 逐字节还原：{name}")
+            if not ok:
+                print("       dry_same", dry_same, "has_blk", has_blk, "idem", idem,
+                      "restored", restored, "rc", r0.returncode, r1.returncode,
+                      r2.returncode, r3.returncode)
+
+        # 2) --lang en 生效；之后不带 --lang 的 sync/install 沿用英文；--teams=never 同样被沿用
+        target.write_bytes(b"user\n")
+        r1 = run(["install", "--agent", "claude", "--no-git-hook", "--lang", "en",
+                  "--teams", "never", "--apply"], env, d)
+        txt1 = target.read_text(encoding="utf-8")
+        ok1 = (r1.returncode == 0 and "# Engineering guidelines" in txt1
+               and "teams=never" in txt1 and "agent teams: never" in txt1
+               and "lang=en" in txt1)
+        r2 = run(["install", "--agent", "claude", "--no-git-hook", "--apply"], env, d)
+        txt2 = target.read_text(encoding="utf-8")
+        ok2 = r2.returncode == 0 and txt2 == txt1
+        r3 = run(["uninstall", "--agent", "claude", "--no-git-hook", "--apply"], env, d)
+        ok3 = r3.returncode == 0 and target.read_bytes() == b"user\n"
+        ok = ok1 and ok2 and ok3
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} --lang en 生效且被沿用（sync 不换回中文）+ teams=never 沿用 + 卸载还原")
+        if not ok:
+            print("       ", ok1, ok2, ok3)
+
+        # 3) 畸形标记（只有 BEGIN）⇒ 拒绝（退出码 2）且文件原样
+        bad_bytes = b"# t\n<!-- agent-lessons:BEGIN v1.0.0 -->\nx\n"
+        target.write_bytes(bad_bytes)
+        r = run(["install", "--agent", "claude", "--no-git-hook", "--apply"], env, d)
+        ok = r.returncode == 2 and target.read_bytes() == bad_bytes
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} 畸形标记（只有 BEGIN）⇒ 拒绝且文件未改 rc={r.returncode}")
+
+        # 4) 带空格的项目路径：generic 安装/卸载
+        proj = d / "proj space"
+        g = proj / "AGENTS.md"
+        g.write_bytes(b"own\n")
+        r1 = run(["install", "--agent", "generic", "--target", str(proj), "--no-git-hook", "--apply"], env, d)
+        r2 = run(["uninstall", "--agent", "generic", "--target", str(proj), "--no-git-hook", "--apply"], env, d)
+        ok = r1.returncode == 0 and r2.returncode == 0 and g.read_bytes() == b"own\n"
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} 带空格的项目路径：generic 安装/卸载逐字节还原")
+
+        # 5) L2 钩子：装进 <target>/.git/hooks/pre-commit，卸载删除
+        repo = d / "repo"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=str(repo), check=True)
+        hk = repo / ".git" / "hooks" / "pre-commit"
+        r = run(["install", "--agent", "generic", "--target", str(repo), "--apply"], env, d)
+        ok1 = (r.returncode == 0 and hk.exists()
+               and "agent-lessons pre-commit hook" in hk.read_text(encoding="utf-8", errors="replace"))
+        r = run(["uninstall", "--agent", "generic", "--target", str(repo), "--apply"], env, d)
+        ok2 = r.returncode == 0 and not hk.exists()
+        ok = ok1 and ok2
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} L2 钩子：装入 <target>/.git/hooks 且卸载删除")
+
+        # 6) --no-git-hook 不写钩子
+        repo2 = d / "repo2"
+        repo2.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=str(repo2), check=True)
+        run(["install", "--agent", "generic", "--target", str(repo2), "--no-git-hook", "--apply"], env, d)
+        ok = not (repo2 / ".git" / "hooks" / "pre-commit").exists()
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} --no-git-hook 不写钩子")
+
+        # 7) 原文件不存在：安装新建；卸载连文件一起删（不留 0 字节壳）
+        env_new = {"CLAUDE_CONFIG_DIR": str(d / "cfg_new"), "CODEX_HOME": str(d / "codex_new")}
+        tnew = d / "cfg_new" / "CLAUDE.md"
+        r1 = run(["install", "--agent", "claude", "--no-git-hook", "--apply"], env_new, d)
+        ok1 = r1.returncode == 0 and tnew.exists() and b"created=1" in tnew.read_bytes()
+        r2 = run(["uninstall", "--agent", "claude", "--no-git-hook", "--apply"], env_new, d)
+        ok = ok1 and r2.returncode == 0 and not tnew.exists()
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} 原本不存在 ⇒ 安装新建；卸载删除文件（不留 0 字节）")
+
+        # 8) 编码：UTF-8 BOM / UTF-16LE BOM / UTF-16BE BOM 逐字节往返
+        for name, raw in [
+            ("UTF-8 BOM", b"\xef\xbb\xbfline one\nline two\n"),
+            ("UTF-16LE BOM", "line one\nline two\n".encode("utf-16")),
+            ("UTF-16BE BOM", b"\xfe\xff" + "line one\nline two\n".encode("utf-16-be")),
+        ]:
+            target.write_bytes(raw)
+            r1 = run(["install", "--agent", "claude", "--no-git-hook", "--apply"], env, d)
+            r2 = run(["uninstall", "--agent", "claude", "--no-git-hook", "--apply"], env, d)
+            ok = r1.returncode == 0 and r2.returncode == 0 and target.read_bytes() == raw
+            bad += 0 if ok else 1
+            print(f"  {'[OK]' if ok else '[!!]'} 编码往返：{name}")
+
+        # 9) 非 UTF-8/UTF-16 文本（GBK）⇒ 明确拒绝（rc=2）、不打印堆栈、文件未改
+        gbk_raw = "第一行\n第二行\n".encode("gbk")
+        target.write_bytes(gbk_raw)
+        r = run(["install", "--agent", "claude", "--no-git-hook", "--apply"], env, d)
+        blob = r.stdout + r.stderr
+        ok = r.returncode == 2 and target.read_bytes() == gbk_raw and "Traceback" not in blob and "UTF-8" in blob
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} GBK 文件：明确拒绝（无堆栈），文件未改")
+        if not ok:
+            print("       ", r.returncode, "Traceback" in blob, r.stdout[-200:])
+
+        # 10) 只读 / 不可写 ⇒ 清晰报错（无堆栈）、不残留 .tmp、原文件未改
+        ro_dir = d / "ro"
+        ro_dir.mkdir()
+        rot = ro_dir / "CLAUDE.md"
+        rot.write_bytes(b"keep\n")
+        env_ro = {"CLAUDE_CONFIG_DIR": str(ro_dir), "CODEX_HOME": str(d / "codex")}
+        if os.name == "nt":
+            os.chmod(rot, stat.S_IREAD)
+        else:
+            os.chmod(ro_dir, 0o555)
+        try:
+            r = run(["install", "--agent", "claude", "--no-git-hook", "--apply"], env_ro, d)
+            blob = r.stdout + r.stderr
+            leftover = list(ro_dir.glob("*.tmp"))
+            ok = r.returncode != 0 and "Traceback" not in blob and not leftover and rot.read_bytes() == b"keep\n"
+        finally:
+            if os.name == "nt":
+                os.chmod(rot, stat.S_IWRITE | stat.S_IREAD)
+            else:
+                os.chmod(ro_dir, 0o755)
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} 只读目标：清晰报错（无堆栈）、无 .tmp 残留、原文件未改")
+
+        # 11) report 不泄漏用户名（家目录外 / Users/<name> 段也要脱敏）
+        leakdir = d / "Users" / "alice" / "secret-client"
+        leakdir.mkdir(parents=True)
+        r = run(["report", "--agent", "generic", "--target", str(leakdir)], env, d)
+        ok = r.returncode == 0 and "alice" not in r.stdout and "<user>" in r.stdout
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} report 脱敏：家目录外的 Users/<name> 段变成 <user>")
+
+        # 12) status 退出码：一致 ⇒ 0；漂移 ⇒ 1
+        env_s = {"CLAUDE_CONFIG_DIR": str(d / "cfg_s"), "CODEX_HOME": str(d / "codex_s")}
+        ts = d / "cfg_s" / "CLAUDE.md"
+        run(["install", "--agent", "claude", "--no-git-hook", "--apply"], env_s, d)
+        r_ok = run(["status", "--agent", "claude"], env_s, d)
+        ts.write_bytes(ts.read_bytes().replace(b"v1.5.4", b"v0.0.0", 1))
+        r_drift = run(["status", "--agent", "claude"], env_s, d)
+        ok = r_ok.returncode == 0 and r_drift.returncode == 1
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} status 退出码：一致=0，漂移=1")
+
+        # 13) 围栏里的标记示例：经命令行安装/卸载后示例仍在
+        fp = d / "proj space" / "AGENTS.md"
+        fenced = b"doc:\n```\n<!-- agent-lessons:BEGIN v1.0.0 -->\nexample\n<!-- agent-lessons:END -->\n```\n"
+        fp.write_bytes(fenced)
+        r1 = run(["install", "--agent", "generic", "--target", str(d / "proj space"), "--no-git-hook", "--apply"], env, d)
+        r2 = run(["uninstall", "--agent", "generic", "--target", str(d / "proj space"), "--no-git-hook", "--apply"], env, d)
+        ok = r1.returncode == 0 and r2.returncode == 0 and fp.read_bytes() == fenced
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} 围栏标记示例：安装/卸载后原样保留")
+
+        # 14) linked worktree：钩子必须装进 common dir（git 实际执行的位置）
+        mainrepo = d / "wtrepo"
+        mainrepo.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=str(mainrepo), check=True)
+        (mainrepo / "seed.txt").write_text("seed\n", encoding="utf-8")
+        subprocess.run(["git", "add", "seed.txt"], cwd=str(mainrepo), check=True)
+        subprocess.run(["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t",
+                        "commit", "-q", "-m", "init"], cwd=str(mainrepo), check=True)
+        wt = d / "wt"
+        subprocess.run(["git", "worktree", "add", "-q", str(wt), "-b", "wtbranch"],
+                       cwd=str(mainrepo), check=True)
+        r = run(["install", "--agent", "generic", "--target", str(wt), "--apply"], env, d)
+        common_hook = mainrepo / ".git" / "hooks" / "pre-commit"
+        wrong_hook = mainrepo / ".git" / "worktrees" / "wt" / "hooks" / "pre-commit"
+        ok1 = r.returncode == 0 and common_hook.exists() and not wrong_hook.exists()
+        # 凭据样式在运行时拼接 —— 避免测试源码自己成为仓库里的一条「凭据样式」命中
+        (wt / "bad.txt").write_text("token=sk-" + "abcdefghijklmnopqrstuvwx" + "\n", encoding="utf-8")
+        subprocess.run(["git", "add", "bad.txt"], cwd=str(wt), check=True)
+        rc = subprocess.run(["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t",
+                             "commit", "-m", "bad"], cwd=str(wt), capture_output=True).returncode
+        r2 = run(["uninstall", "--agent", "generic", "--target", str(wt), "--apply"], env, d)
+        ok2 = rc != 0 and r2.returncode == 0 and not common_hook.exists()
+        ok = ok1 and ok2
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} linked worktree：钩子装进 common dir 且真的拦截（并随卸载删除）")
+        if not ok:
+            print("       ", ok1, ok2, r.returncode, rc, r.stdout[-200:])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+    print(f"\n结果：{'[OK] 全部符合预期' if bad == 0 else f'[!!] {bad} 项不符'}")
+    return 0 if bad == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

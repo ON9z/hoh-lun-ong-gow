@@ -6,7 +6,7 @@ Directory listing (`ls`) · or, for a single file, its **section skeleton** (`gr
 
 **⇒ Why**: **grep tests for a STRING, ⛔ not for EXISTENCE.**
 It answers only when **you happen to guess the one word the author used** — ⚠ and **naming is arbitrary**:
-the same concept can be `NOVELTY_HARD` / 「新颖性闸」 / `redundancy`,
+the same concept can be `NOVELTY_HARD` / "novelty gate" / `redundancy`,
 it can live in a **section heading** with no mention in any sentence,
 ⚠ or in **a directory you did not search**.
 

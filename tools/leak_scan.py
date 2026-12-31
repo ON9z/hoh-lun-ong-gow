@@ -45,12 +45,18 @@ BUILTIN = {
 # 已知的**合成样本**：命中里含这些子串 ⇒ 判为喂靶用的假样本，不计入问题。
 # ⚠ 每一条都必须是**一眼就是假的**（RFC 2606 保留域 / 占位符），否则是在给真泄漏开后门。
 SYNTHETIC = (
-    "abcdefghijklmnop", "someone", "example.invalid", "C:\\Users\\x",
+    "abcdefghijklmnop", "example.invalid", "C:" + chr(92) + "Users" + chr(92) + "x",
+    "/home/" + "someone/",
+    "Users\\someone\\", "Users/someone/",
     # ⚠ 这个必须**精确到假体本身**，不能放宽成 `BEGIN RSA PRIVATE KEY` ——
     #   那等于对**真私钥**闭眼。样本的可辨识特征是：PEM 头后面**紧跟**
     #   字面 `\nMIIE\n`（Python 源码里的转义，不是真换行）；真私钥那里是上千字符的 base64。
     r"PRIVATE KEY-----\nMIIE",
 )
+# ⚠ 1.5.4：合成判定改为**只对匹配到的 token（外加其后 10 字符，供 PEM 假体看后续）**做，
+#   不再对 ±30 字符上下文做 —— 旧写法里 `"someone"` 这种普通英文词会把
+#   「/home/<user>/… ask someone before sharing」整条**真命中抑制掉**（实测 6 处→0）。
+#   记：POSIX 家目录形状与 Windows 盘符路径的 Users 段假体仍能识别出测试样本。
 
 
 def sh(repo: str, *a: str) -> str:
@@ -82,17 +88,18 @@ def main() -> int:
     else:
         print(f"[i] 未找到 {args.patterns} —— 只跑内置的通用形状。")
 
-    findings: dict[str, list[tuple[str, str]]] = {k: [] for k in pats}
+    findings: dict[str, list[tuple[str, str, str]]] = {k: [] for k in pats}
 
     def scan(label: str, text: str) -> None:
         for cat, pat in pats.items():
             try:
                 for m in re.finditer(pat, text):
                     ctx = text[max(0, m.start() - 30):m.end() + 30].replace("\n", " ")
-                    findings[cat].append((label, ctx))
+                    hit = text[m.start():min(len(text), m.end() + 10)]
+                    findings[cat].append((label, ctx, hit))
 
             except re.error as e:
-                findings[cat].append((label, f"<正则错误 {e}>"))
+                findings[cat].append((label, f"<正则错误 {e}>", ""))
 
     # 1. 工作区
     # ⚠ 必须**跳过词表文件自己** —— 它逐行写着那些私有词，扫它会得到一地自命中，
@@ -130,13 +137,13 @@ def main() -> int:
         if not hits:
             print(f"[OK ] {cat}")
             continue
-        synth = [h for h in hits if any(s in h[1] for s in SYNTHETIC)]
-        bad = [h for h in hits if not any(s in h[1] for s in SYNTHETIC)]
+        synth = [h for h in hits if any(s in h[2] for s in SYNTHETIC)]
+        bad = [h for h in hits if not any(s in h[2] for s in SYNTHETIC)]
         real += len(bad)
         fake += len(synth)
         print(f"[{'!! ' if bad else 'i  '}] {cat}：**{len(bad)} 处**"
               + (f"（另 {len(synth)} 处为已知合成样本，不计）" if synth else ""))
-        for label, ctx in bad[:10]:
+        for label, ctx, _hit in bad[:10]:
             print(f"        {label}  …{ctx}…")
         if len(bad) > 10:
             print(f"        …（共 {len(bad)} 处，只列前 10）")

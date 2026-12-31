@@ -6,6 +6,111 @@ with the single source of truth being `install/core.py: VERSION`.
 
 ---
 
+## [1.5.4] — 2027-01-01
+
+**Theme: three promises of the machinery were only as true as the bytes on disk.**
+
+Three hunks of the tool itself turned out to have the shape this repository keeps writing down.
+(1) The installer promised "exact uninstall", but `_read/_write` went through text-mode newline
+translation: on Windows an **LF** config file became **CRLF** on install and stayed CRLF after
+uninstall (on POSIX a CRLF file became LF) — the original bytes were not restored.
+(2) Guideline 30 and 31 were injected as **half sentences** ("must take one of these two shapes:"
+/ "check once, before running —") because `load_guidelines()` stopped at a blank line before the
+fenced block that **held** the two shapes / the expression. The block looked complete.
+(3) `--lang en` was not remembered: the next `sync`/`install` without `--lang` silently flipped the
+block back to Chinese (teams was preserved; language was not).
+
+### Fixed
+
+- **Byte-exact install/uninstall** — `_read` / `_write` now read/write bytes (no newline
+  translation); `apply_block` / `remove_block` are EOL-aware (LF, CRLF, mixed, no trailing newline);
+  `BEGIN_RE` / `END_RE` keep the CR of a CRLF line outside the match. `status` / `report` compare
+  blocks after normalising line endings.
+- **Derived block no longer truncates criteria** — `load_guidelines()` includes a fenced code
+  block that immediately follows the `判据：` paragraph (a fence after a later section is NOT
+  included — a negative control is in `selfcheck`). Guideline 30 now carries both `stop_when`
+  shapes; 31 carries `input_roots ∩ output_roots = ∅ ?`; 32 carries its example. (29's criterion
+  was already complete — its fence sits after a descriptive line, not directly after the paragraph.)
+- **`--lang` survives re-runs** — `lang=en` is recorded in the BEGIN marker (same device as
+  `teams=`); if `--lang` is omitted, `lang_of(text)` keeps the recorded language; old blocks
+  without the attribute default to `zh` (upgrade is lossless).
+- **Windows GBK console** — `tests/test_precommit_hook.py` reconfigures stdout/stderr to UTF-8
+  (`python tests/test_precommit_hook.py` no longer dies with `UnicodeEncodeError` on '⇒').
+- **Pre-commit hook** — the marker check used `for f in $(staged_files)`, which split filenames on
+  spaces: `a b.md` with an unmatched BEGIN marker was silently skipped (measured; the unspaced
+  control was blocked). Now `while IFS= read -r f`. Also fixed `grep -c ... || echo 0` producing
+  "0
+0", and awk path truncation for `+++ b/a b.txt`.
+- **Linked worktrees** — the L2 hook was installed into `<main>/.git/worktrees/<name>/hooks/`,
+  where git never runs it (git uses the common dir's hooks). `_hook_path()` now resolves the
+  `commondir`; verified by a worktree commit that gets blocked and an uninstall that removes the
+  common hook.
+- **Non-ASCII filenames in the hook** — `git diff --name-only` without `core.quotepath=false`
+  C-quotes non-ASCII paths ("b/\344\270\255...") ⇒ `[ -f "$f" ]` false ⇒ the 5 MB and marker
+  checks silently skipped 中文.md / 中文大文件.bin. Both `git diff` calls in the hook now pass
+  `-c core.quotepath=false`; tests cover a Chinese-name marker file and a Chinese-name big file.
+- **`report` privacy** — `_redact` was case-sensitive and home-prefix-only (`c:/users/…` and
+  `D:/Users/<name>/…` leaked the username). It now matches case-insensitively on Windows and
+  replaces any `/Users/<name>`, `/home/<name>` (and `/mnt/<d>/Users/<name>`) segment with `<user>`.
+  `report` also adds per-target `writable` / `parent writable` and lists `cursor` + `generic`
+  once when they alias the same file (`status` does the same).
+- **Encodings & read-only files** — `_read_enc` detects UTF-8 BOM / UTF-16 LE-BE BOM and writes
+  each back byte-for-byte in its own encoding; a non-UTF-8/UTF-16 file (e.g. GBK) is refused with
+  a clear message and exit 2 (no traceback, nothing changed); a read-only target returns a clear
+  error, removes the `.tmp` file, and leaves the original untouched.
+- **Fenced marker examples** — `find_block` is now fenced-code aware: a BEGIN-marker example
+  written inside a fenced code block is no longer treated as the real block (it was replaced on
+  install and deleted on uninstall). Selfcheck has a feed-target.
+- **Created files on uninstall** — when the target did not exist before install, the BEGIN marker
+  records `created=1`; uninstall then removes the file instead of leaving a 0-byte shell.
+- **Exit codes / no-op** — `status` exits 1 on drift or a broken marker (0 when consistent);
+  `uninstall` on a missing target is an idempotent 0 (was 2); L2 re-install is a no-op when the
+  hook is already byte-identical; `--target --help` text now says it only affects
+  cursor/generic + the L2 hook (not claude/codex).
+- **`tools/leak_scan.py`** — synthetic-sample suppression was matched against ±30 chars of
+  context with the ordinary word `someone` in the list: a real `/home/<name>/…` hit whose context
+  contained "someone" was suppressed (6 hits → 0, exit 0). It now matches only the matched token
+  (+10 chars for the PEM sample). New `tests/test_leak_scan.py` feeds the known-bad case.
+- **`tools/check_lang_backticks.py`** — docstring said it was not wired; it is: `selfcheck [3]`
+  calls `problems()` on the README and now also runs its 4 feed cases via `selftest()`.
+- **Docs honesty** — `docs/03` §4/§6 (both languages) now say what the installer actually does
+  (L0–L2 implemented; L3/L4 are design targets not probed; report fields listed match the real
+  output) instead of claiming probing/report fields that do not exist; README "which layers"
+  row aligned. English guidelines 24–28 no longer contain Chinese punctuation or words
+  (`【】`, `实例`, `⇒ 做法`, `「新颖性闸」`).
+- **`install/install.cmd`** — python3/python fallbacks now require >=3.8 (like the py branch);
+  the code page switched with `chcp 65001` is restored before returning.
+- **Issue template** — guideline proposals now state that both `guidelines/NN-*.md` and
+  `guidelines/en/NN-*.md` are required (selfcheck checks the two sets match).
+- **Docs / all-user paths** — README: stale "12 engineering guidelines" → 32; three OS-labelled
+  install blocks (Git Bash / cmd / PowerShell with `-ExecutionPolicy Bypass`); `--agent` target
+  table (claude/codex user-level vs cursor/generic project-level); `--lang` / `--target` notes;
+  repository map; contributors & maintainers section (real test commands; `pytest tests/` collects
+  nothing and exits 5); FAQ; Citation + `CITATION.cff`; new Japanese section (same file, `#ja`,
+  structurally parallel with EN / zh-CN / zh-TW). Issue-template wording: the machine marker is
+  `判据：` only (not `Criterion:`); version placeholder updated. CI workflow added (Ubuntu / Windows /
+  macOS: selfcheck, hook test, installer round-trip test, backtick parity, leak scan).
+
+### Added
+
+- `tests/test_installer_roundtrip.py` — end-to-end subprocess test: LF / CRLF / no-trailing-newline
+  byte-exact restore, idempotence, `--lang en` + `--teams` persistence, malformed-marker refusal,
+  a target path with spaces, L2 hook install/uninstall, `--no-git-hook`.
+- `selfcheck` feed-targets that are red on the old code: file-level byte round-trip (LF/CRLF/mixed/
+  empty), code-fence criterion (98-code.md), and a negative control (fence after a later section).
+
+Verification:
+
+- Old behaviour reproduced first (measured): install → uninstall on `line one\nline two\n` gave
+  `line one\r\nline two\r\n`; `python tests/test_precommit_hook.py` exited 1 with
+  `UnicodeEncodeError: 'gbk' codec can't encode character '\u21d2'`; `sync` after `--lang en`
+  produced `# 工程准则（agent-lessons v1.5.4）`; spaced-name marker commit rc=0, unspaced rc=1.
+- `install/core.py selfcheck` — all green (incl. the new feed-targets) after the fixes.
+- `tests/test_precommit_hook.py` (without env vars) and `tests/test_installer_roundtrip.py` — all OK.
+- `tools/check_lang_backticks.py`, `tools/leak_scan.py` — OK.
+
+---
+
 ## [1.5.3] — 2026-10-05
 
 **Theme: the guard measured one string and the disk got another — and the difference was exactly the intermediary's work.**

@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+title: "agent-lessons: Failure modes and mechanism-building in long-horizon agent collaboration"
+message: "If you use these guidelines, the installer or the commit hook, cite this repository."
+type: software
+authors:
+  - name: "ON9z"
+version: "1.5.4"
+date-released: "2027-01-01"
+license: MIT
+repository-code: "https://github.com/ON9z/hoh-lun-ong-gow"
+keywords:
+  - ai-agents
+  - agentic-workflows
+  - engineering-practices
+  - failure-modes
+  - claude
+  - codex
+  - cursor

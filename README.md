@@ -1,4 +1,9 @@
-**language/语言：** [English](#english) · [简体中文](#zh-cn) · [繁體中文](#zh-tw)
+**language/语言/言語：** [English](#english) · [简体中文](#zh-cn) · [繁體中文](#zh-tw) · [日本語](#ja)
+
+[![selfcheck](https://github.com/ON9z/hoh-lun-ong-gow/actions/workflows/selfcheck.yml/badge.svg)](https://github.com/ON9z/hoh-lun-ong-gow/actions/workflows/selfcheck.yml)
+[![Release](https://img.shields.io/github/v/release/ON9z/hoh-lun-ong-gow)](https://github.com/ON9z/hoh-lun-ong-gow/releases)
+[![License: MIT](https://img.shields.io/github/license/ON9z/hoh-lun-ong-gow)](LICENSE)
+![Status](https://img.shields.io/badge/status-engineering%20practice%2C%20not%20a%20benchmark-orange)
 
 ---
 
@@ -35,14 +40,19 @@ example has been abstracted.
 
 ---
 
-## Contents
+## Repository map — start here if you…
 
-| File | Contents |
-|---|---|
-| [`docs/01-failure-modes-in-long-horizon-collaboration.en.md`](docs/01-failure-modes-in-long-horizon-collaboration.en.md) | **Failure modes classified by capability dimension**: instruction following / long-context retrieval / tool use / code generation and self-modification / reasoning / factuality and metacognition / multi-step and agentic collaboration. Each entry has: symptom · minimal reproduction · mitigation · suggestion for model developers |
-| [`docs/02-mechanisms-for-ai-assisted-engineering.en.md`](docs/02-mechanisms-for-ai-assisted-engineering.en.md) | **A set of practices for turning "criticism and lessons" into mechanisms**: the four-gates criterion / automatic guideline injection / a dictionary of error types / a checklist-reconciliation hook / a dispatch template / **criteria and counterexamples for using subagents and teams** / prediction expiry / authorization boundaries / a single source of truth / mechanism self-proof |
-| [`docs/03-portable-mechanism-design.en.md`](docs/03-portable-mechanism-design.en.md) | **Making mechanisms work across agents**: the host capability matrix / **the five-layer design L0–L4** / why the **commit hook** is the broadest common ground across agents / capability probing / per-layer self-proof / privacy (the diagnostic bundle carries structure, not content) |
-| [`CHANGELOG.md`](CHANGELOG.md) | **What changed, version by version** — each entry states the failure mode in its own words, the measurement behind it, and how it was verified. Current: `v1.5.3`. |
+| Path | What it is | Start here if you… |
+|---|---|---|
+| [`docs/01-failure-modes-in-long-horizon-collaboration.en.md`](docs/01-failure-modes-in-long-horizon-collaboration.en.md) | **Failure modes classified by capability dimension** (instruction following / long-context retrieval / tool use / code generation and self-modification / reasoning / factuality and metacognition / multi-step and agentic collaboration). Each entry: symptom · minimal reproduction · mitigation · suggestion for model developers | want to recognise the failures |
+| [`docs/02-mechanisms-for-ai-assisted-engineering.en.md`](docs/02-mechanisms-for-ai-assisted-engineering.en.md) | **Turning "criticism and lessons" into mechanisms**: four-gates criterion / automatic guideline injection / error-type dictionary / checklist-reconciliation hook / dispatch template / **criteria and counterexamples for subagents and teams** / prediction expiry / authorization boundaries / single source of truth / mechanism self-proof | want the practices and their counterexamples |
+| [`docs/03-portable-mechanism-design.en.md`](docs/03-portable-mechanism-design.en.md) | **Making mechanisms work across agents**: host capability matrix / **five-layer design L0–L4** / why the **commit hook** is the broadest common ground / capability probing / per-layer self-proof / privacy (structure, not content) | want to port this to another host or a plain API loop |
+| [`guidelines/`](guidelines/) and [`guidelines/en/`](guidelines/en/) | 32 one-file guidelines (Chinese + English). `判据：` is the machine-readable criterion line the installer derives from. | want to read or propose a guideline |
+| [`install/`](install/) | `core.py` (single source: install / status / sync / uninstall / selfcheck / report) + thin wrappers `install.sh`, `install.ps1`, `install.cmd` | want to install the 32 guidelines |
+| [`hooks/pre-commit`](hooks/pre-commit) | The portable L2 gate: blocks credential-shaped strings, absolute home paths, >5 MB blobs and unmatched block markers; prints the guideline checklist | want a gate that can say no |
+| [`tools/`](tools/) | `leak_scan.py` (working tree + full history + commit messages) and `check_lang_backticks.py` (CN↔TW code-span parity) | want to check before publishing |
+| [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | Feed-target tests for the hook: known-bad samples must be blocked; the escape hatches must work | changed the hook |
+| [`CHANGELOG.md`](CHANGELOG.md) | **What changed, version by version** — the failure mode in its own words, the measurement behind it, how it was verified. Current: `v1.5.4`. | want the evidence behind a guideline |
 
 ---
 
@@ -96,28 +106,55 @@ be scored as "correct".**
 
 ## Install (**executable, not just documentation**)
 
-This repository ships an installer that puts the 12 engineering guidelines into your agent's
+This repository ships an installer that puts the 32 engineering guidelines into your agent's
 configuration, **idempotently and with exact uninstall**.
 
 ```bash
+# Unix / macOS / Git Bash
 sh    install/install.sh    install --agent claude            # dry-run first; see what it would change
 sh    install/install.sh    install --agent claude --apply    # actually write
-powershell -File install/install.ps1 status                   # Windows
-install\install.cmd status                                     # cmd.exe
+sh    install/install.sh    status
 ```
-`--agent` accepts `claude` / `codex` / `cursor` / `generic` (the last one just needs a directory).
+```bat
+REM Windows cmd.exe (run from the repository root)
+install\install.cmd status
+install\install.cmd install --agent claude
+install\install.cmd install --agent claude --apply
+```
+```powershell
+# Windows PowerShell (the default policy is Restricted — bypass it for this run only)
+powershell -ExecutionPolicy Bypass -File install\install.ps1 status
+powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --apply
+```
+`--agent` accepts `claude` / `codex` / `cursor` / `generic`. `--lang` chooses the injected block's language: `zh` (default on first install) or `en`; **if omitted, the language already recorded in your block is kept** (same for `--teams`). `--target <dir>` sets the project root: it moves the `cursor`/`generic` target file and the L2 hook; `claude`/`codex` always write their user-level file.
 
-**⇒ After installing, run `install/core.py selfcheck` first** — the installer **must be verified
-too**; it will tell you which layers did or did not get installed.
-`install/core.py report` generates a diagnostic bundle that is **structure-only and
-content-free**, for pasting into an issue.
+### What `--agent` edits
+
+| `--agent` | Target file | Notes |
+|---|---|---|
+| `claude` | `~/.claude/CLAUDE.md` (or `$CLAUDE_CONFIG_DIR/CLAUDE.md`) | user-level: every project for this user |
+| `codex` | `~/.codex/AGENTS.md` (or `$CODEX_HOME/AGENTS.md`) | user-level: every Codex project |
+| `cursor` | `<target>/AGENTS.md` (`--target` defaults to the current directory) | project-level |
+| `generic` | `<target>/AGENTS.md` (pass `--target <dir>`) | project-level; any agent that reads a root file |
+
+The L2 hook goes to `<target>/.git/hooks/pre-commit` unless `--no-git-hook` is given (it refuses to overwrite a hook it did not install).
+
+**⇒ After installing, verify the install itself** (no network needed; the tool prints in Chinese in every locale and exits 0 when all checks pass):
+
+```bash
+python -X utf8 install/core.py selfcheck        # structure + zh/en parity + derived block + version/tag/CHANGELOG
+python -X utf8 install/core.py status           # what is installed, and whether it matches guidelines
+python -X utf8 tests/test_precommit_hook.py     # feed-target test of the commit hook
+python -X utf8 tools/leak_scan.py               # working tree + full history + commit messages
+```
+`python -X utf8 install/core.py report` generates a diagnostic bundle that is **structure-only and content-free**, for pasting into an issue.
 
 ### Three decisions to make from the start
 
 | Decision | How to make it |
 |---|---|
 | **agent teams policy** | `--teams=always` (spawn subagents/teammates yourself when needed) / **`ask` (the default: ask you first, every time)** / `never` (do not spawn). **If omitted, your previous choice is kept** — upgrading will not reset your setting. |
-| **Which layers to install** | The installer **probes** how far up your host is supported (see `docs/03`), **installs only what it can, and faithfully reports which layer did not get installed**. |
+| **Which layers to install** | The current installer writes L0 text + the L1 block + the L2 git hook where available (see `docs/03` §4); it **reports each layer as installed or not** (e.g. a target that is not a git repository gets no L2). L3/L4 are design targets, not probed yet. |
 | **Commit hook** | Installed by default (it only writes into `.git/hooks/`, local and reversible). It is **the only layer that does not depend on the host and can genuinely say "no"**. |
 
 ## Prerequisites and **what it does not depend on**
@@ -155,6 +192,13 @@ welcome:
   the entire commit history + commit messages**, three media.
   **"The working tree is clean" ≠ "the repository is clean".**
 
+### For contributors and maintainers
+
+- **Tests**: run them directly — `python -X utf8 tests/test_precommit_hook.py` and `python -X utf8 tests/test_installer_roundtrip.py`. `pytest tests/` collects nothing here (the files are plain `main()` scripts) and exits 5.
+- **Changing a guideline**: edit `guidelines/NN-*.md` **and** `guidelines/en/NN-*.md` (each carries a `判据：` line); if you add or renumber one, update the hand-kept list in `hooks/pre-commit`; then `python -X utf8 install/core.py sync --agent generic --target . --apply` (re-derives `AGENTS.md`) and `python -X utf8 install/core.py selfcheck`.
+- **Releasing**: bump `VERSION` in `install/core.py` (single source), add the `CHANGELOG.md` entry, update the `vX.Y.Z` string in every README language segment, run `selfcheck`, then `git tag -a vX.Y.Z` and publish a GitHub Release whose notes follow `releases/v1.3.7.txt` / `releases/v1.5.4.txt`.
+- **Before publishing**: `python -X utf8 tools/leak_scan.py` (working tree + full history + commit messages) and `python -X utf8 tools/check_lang_backticks.py`.
+
 ---
 
 ## Boundaries (**discount accordingly**)
@@ -178,6 +222,59 @@ welcome:
   from any vendor, and it does not represent any vendor's position.**
 - **The commit hook will block commits** (that is its design purpose). It has two escape
   hatches: `--no-verify` and `AGENT_LESSONS_STRICT=0`.
+
+---
+
+## FAQ
+
+<details>
+<summary><b>Which agents are supported?</b></summary>
+
+`claude`, `codex`, `cursor` and `generic` (any project that reads a root `AGENTS.md`). A plain API loop gets only the L0 text (this README and `docs/`) and the L2 commit hook.
+</details>
+
+<details>
+<summary><b>Does anything leave my machine?</b></summary>
+
+No. There is no network access, no telemetry and no API key. The installer edits one marked block in your agent config file and copies the hook into `<target>/.git/hooks/`; the hook runs locally on your staged diff; `report` prints structure only (paths are shortened to `~`).
+</details>
+
+<details>
+<summary><b>How do I undo it?</b></summary>
+
+`python -X utf8 install/core.py uninstall --agent <agent> --apply` removes only the marked block and the hook it installed; your own text is restored byte for byte (LF, CRLF and no-trailing-newline files are covered by `tests/test_installer_roundtrip.py`). Omit `--apply` for a dry run.
+</details>
+
+<details>
+<summary><b>The hook blocked my commit — what now?</b></summary>
+
+Fix the line, or put `agent-lessons:allow` on that line, or use `git commit --no-verify`, or set `AGENT_LESSONS_STRICT=0` to make it warn only. The hook blocks only what is genuinely detectable (credentials, absolute home paths, >5 MB blobs, unmatched markers); the remaining rules are printed as a checklist.
+</details>
+
+<details>
+<summary><b>Why doesn't the hook check all 32 rules?</b></summary>
+
+Most engineering guidelines are not machine-checkable ("are your assertions two-sided?" cannot be detected from a diff). A hook that pretended to check them would be a gate that always passes — worse than no gate, because it buys attention (see `hooks/pre-commit`, lines 9–14).
+</details>
+
+---
+
+## Citation
+
+If you use these guidelines, the installer or the commit hook, please cite:
+
+```bibtex
+@software{on9z_agent_lessons_2026,
+  author  = {{ON9z}},
+  title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
+  year    = {2026},
+  version = {1.5.4},
+  url     = {https://github.com/ON9z/hoh-lun-ong-gow},
+  note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
+}
+```
+
+Machine-readable metadata is in [`CITATION.cff`](CITATION.cff).
 
 ---
 
@@ -216,14 +313,19 @@ See [`LICENSE`](LICENSE).
 
 ---
 
-## 目录
+## 仓库地图 —— 从这里开始看
 
-| 文件 | 内容 |
-|---|---|
-| [`docs/01-failure-modes-in-long-horizon-collaboration.md`](docs/01-failure-modes-in-long-horizon-collaboration.md) | **按能力维度分类的失效模式**：指令遵循 / 长上下文检索 / 工具使用 / 代码生成与自我修改 / 推理 / 事实性与自我评估 / 多步与代理协作。每条含：现象 · 最小复现 · 缓解 · 对模型方的建议 |
-| [`docs/02-mechanisms-for-ai-assisted-engineering.md`](docs/02-mechanisms-for-ai-assisted-engineering.md) | **把"批评教训"变成机制的一套做法**：四道门判据 / 准则自动注入 / 错误类型字典 / 清单对账钩子 / 派工模板 / **子 Agent 与团队的使用判据与反例** / 预测到期 / 授权边界 / 单一事实源 / 机制自证 |
-| [`docs/03-portable-mechanism-design.md`](docs/03-portable-mechanism-design.md) | **让机制跨 Agent 生效**：宿主能力矩阵 / **五层设计 L0–L4** / 为什么**提交钩子**是跨 Agent 的最大公约数 / 能力探测 / 逐层自证 / 隐私（诊断包只含结构不含内容） |
-| [`CHANGELOG.md`](CHANGELOG.md) | **逐版本的变更记录** —— 每条用自己的话讲清失效模式、背后的实测、以及它如何被验证。当前 `v1.5.3`。 |
+| 路径 | 是什么 | 适合谁先看 |
+|---|---|---|
+| [`docs/01-failure-modes-in-long-horizon-collaboration.md`](docs/01-failure-modes-in-long-horizon-collaboration.md) | **按能力维度分类的失效模式**（指令遵循 / 长上下文检索 / 工具使用 / 代码生成与自我修改 / 推理 / 事实性与自我评估 / 多步与代理协作）。每条含：现象 · 最小复现 · 缓解 · 对模型方的建议 | 想认出这些毛病 |
+| [`docs/02-mechanisms-for-ai-assisted-engineering.md`](docs/02-mechanisms-for-ai-assisted-engineering.md) | **把“批评教训”变成机制的一套做法**：四道门判据 / 准则自动注入 / 错误类型字典 / 清单对账钩子 / 派工模板 / **子 Agent 与团队的使用判据与反例** / 预测到期 / 授权边界 / 单一事实源 / 机制自证 | 想看做法与它们的反例 |
+| [`docs/03-portable-mechanism-design.md`](docs/03-portable-mechanism-design.md) | **让机制跨 Agent 生效**：宿主能力矩阵 / **五层设计 L0–L4** / 为什么**提交钩子**是跨 Agent 的最大公约数 / 能力探测 / 逐层自证 / 隐私（只含结构不含内容） | 想把它移植到别的宿主或纯 API 循环 |
+| [`guidelines/`](guidelines/) 与 [`guidelines/en/`](guidelines/en/) | 32 条单文件准则（中文 + 英文）。`判据：` 是安装器派生注入块时读取的机器可读行。 | 想读或提一条准则 |
+| [`install/`](install/) | `core.py`（单一事实源：install / status / sync / uninstall / selfcheck / report）+ 薄封装 `install.sh`、`install.ps1`、`install.cmd` | 想装上 32 条准则 |
+| [`hooks/pre-commit`](hooks/pre-commit) | 可移植的 L2 闸门：拦截凭据样式串、绝对家目录路径、>5 MB 大文件、不成对的块标记；打印准则清单 | 想要一道能说“不”的闸门 |
+| [`tools/`](tools/) | `leak_scan.py`（工作区 + 全历史 + 提交信息）与 `check_lang_backticks.py`（简繁代码 span 一致） | 想发布前自检 |
+| [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | 钩子的喂靶测试：已知坏样本必须被拦，逃生口必须可用 | 改了钩子 |
+| [`CHANGELOG.md`](CHANGELOG.md) | **逐版本的变更记录** —— 用自己的话讲清失效模式、背后的实测、如何被验证。当前 `v1.5.4`。 | 想看某条准则背后的证据 |
 
 ---
 
@@ -269,22 +371,51 @@ See [`LICENSE`](LICENSE).
 本仓库带一个安装器，把 32 条工程准则装进你的 Agent 配置，并**幂等、可精确卸载**。
 
 ```bash
+# Unix / macOS / Git Bash
 sh    install/install.sh    install --agent claude            # 先 dry-run，看它要改什么
 sh    install/install.sh    install --agent claude --apply    # 真的写
-powershell -File install/install.ps1 status                   # Windows
-install\install.cmd status                                     # cmd.exe
+sh    install/install.sh    status
 ```
-`--agent` 支持 `claude` / `codex` / `cursor` / `generic`（后者只需给一个目录）。
+```bat
+REM Windows cmd.exe（在仓库根目录运行）
+install\install.cmd status
+install\install.cmd install --agent claude
+install\install.cmd install --agent claude --apply
+```
+```powershell
+# Windows PowerShell（默认策略是 Restricted —— 只对这一次运行绕过）
+powershell -ExecutionPolicy Bypass -File install\install.ps1 status
+powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --apply
+```
+`--agent` 支持 `claude` / `codex` / `cursor` / `generic`。`--lang` 选择注入块的语言：`zh`（首次安装默认）或 `en`；**不给则沿用块里已记录的语言**（`--teams` 同理）。`--target <dir>` 指定项目根目录：它只移动 `cursor`/`generic` 的目标文件与 L2 钩子；`claude`/`codex` 总是写各自的用户级文件。
 
-**⇒ 装完先跑 `install/core.py selfcheck`** —— 安装器**自己也要被验**，它会告诉你每一层装没装上。
-`install/core.py report` 生成**只含结构、不含内容**的诊断包，用于贴 issue。
+### `--agent` 会改哪些文件
+
+| `--agent` | 目标文件 | 说明 |
+|---|---|---|
+| `claude` | `~/.claude/CLAUDE.md`（或 `$CLAUDE_CONFIG_DIR/CLAUDE.md`） | 用户级：该用户的所有项目 |
+| `codex` | `~/.codex/AGENTS.md`（或 `$CODEX_HOME/AGENTS.md`） | 用户级：所有 Codex 项目 |
+| `cursor` | `<target>/AGENTS.md`（`--target` 默认当前目录） | 项目级 |
+| `generic` | `<target>/AGENTS.md`（传 `--target <dir>`） | 项目级；任何会读根目录文件的 Agent |
+
+L2 钩子装到 `<target>/.git/hooks/pre-commit`（除非给 `--no-git-hook`；它拒绝覆盖不是自己装的钩子）。
+
+**⇒ 装完先验证安装本身**（全程不联网；工具在任何区域设置下都输出中文，全部通过时退出码 0）：
+
+```bash
+python -X utf8 install/core.py selfcheck        # 结构 + 中英对偶 + 派生块 + 版本/tag/CHANGELOG
+python -X utf8 install/core.py status           # 装了什么、与准则是否一致
+python -X utf8 tests/test_precommit_hook.py     # 提交钩子的喂靶测试
+python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交信息
+```
+`python -X utf8 install/core.py report` 生成**只含结构、不含内容**的诊断包，用于贴 issue。
 
 ### 三条你一开始就要做的决定
 
 | 决定 | 怎么定 |
 |---|---|
 | **agent teams 策略** | `--teams=always`（需要就自己开分身）/ **`ask`（默认：每次先问你）** / `never`（不开）。**不给则沿用上次的选择**，升级不会把你的设置重置。 |
-| **装哪几层** | 安装器**探测**你的宿主支持到第几层（见 `docs/03`），**只装能装的，并如实报告哪层没装上**。 |
+| **装哪几层** | 当前安装器写 L0 文本 + L1 块 + L2 git 钩子（见 `docs/03` §4），**逐层报告装上了还是没有**（例如目标不在 git 仓库里就没有 L2）。L3/L4 是设计目标，尚未探测。 |
 | **提交钩子** | 默认装（它只写进 `.git/hooks/`，本地、可逆）。它是**唯一不依赖宿主、又能真的说"不"**的一层。 |
 
 ## 前置与**不依赖**
@@ -311,6 +442,13 @@ install\install.cmd status                                     # cmd.exe
 - **发布前自检**：`python tools/leak_scan.py` —— 它扫**工作区 + 全历史提交 + 提交信息**，
   三类介质。**「工作区干净」≠「仓库干净」。**
 
+### 给贡献者与维护者
+
+- **测试**：直接运行 —— `python -X utf8 tests/test_precommit_hook.py` 与 `python -X utf8 tests/test_installer_roundtrip.py`。`pytest tests/` 在这里收集不到任何用例（测试文件是普通 `main()` 脚本）并以退出码 5 结束。
+- **改一条准则**：同时改 `guidelines/NN-*.md` **和** `guidelines/en/NN-*.md`（两边都要有 `判据：` 行）；新增或改号还要改 `hooks/pre-commit` 里手工清单；然后 `python -X utf8 install/core.py sync --agent generic --target . --apply`（重新派生 `AGENTS.md`）并跑 `python -X utf8 install/core.py selfcheck`。
+- **发版**：改 `install/core.py` 的 `VERSION`（单一事实源）→ 写 `CHANGELOG.md` 条目 → 更新 README 每个语言段里的 `vX.Y.Z` 版本声明 → 跑 `selfcheck` → `git tag -a vX.Y.Z` → 发 GitHub Release（说明格式参照 `releases/v1.3.7.txt` / `releases/v1.5.4.txt`）。
+- **发布前**：`python -X utf8 tools/leak_scan.py`（工作区 + 全历史 + 提交信息）与 `python -X utf8 tools/check_lang_backticks.py`。
+
 ---
 
 ## 边界（**请据此打折**）
@@ -327,6 +465,59 @@ install\install.cmd status                                     # cmd.exe
   **但它改的是你的文件** —— **请先看 diff、自行备份、自担风险**（`LICENSE` 的 `AS IS` 条款适用）。
 - **本仓库是使用者个人的观察记录，不是任何厂商的官方材料，也不代表任何厂商的立场。**
 - **提交钩子会阻断提交**（这是它的设计目的）。它有 `--no-verify` 与 `AGENT_LESSONS_STRICT=0` 两个逃生口。
+
+---
+
+## 常见问题
+
+<details>
+<summary><b>支持哪些 Agent？</b></summary>
+
+`claude`、`codex`、`cursor` 与 `generic`（任何会读根目录 `AGENTS.md` 的项目）。纯 API 循环只能拿到 L0 文本（本 README 与 `docs/`）和 L2 提交钩子。
+</details>
+
+<details>
+<summary><b>会有任何东西离开我的机器吗？</b></summary>
+
+不会。没有联网、没有遥测、不需要 API key。安装器只改你 Agent 配置里一个带标记的块，并把钩子复制进 `<target>/.git/hooks/`；钩子只在本地对你的暂存 diff 运行；`report` 只打印结构（路径缩短成 `~`）。
+</details>
+
+<details>
+<summary><b>怎么撤销？</b></summary>
+
+`python -X utf8 install/core.py uninstall --agent <agent> --apply` 只删那个带标记的块和它装的钩子；你自己的文字会逐字节还原（LF、CRLF、无尾换行的文件都在 `tests/test_installer_roundtrip.py` 里覆盖）。不加 `--apply` 就是 dry-run。
+</details>
+
+<details>
+<summary><b>钩子拦了我的提交 —— 怎么办？</b></summary>
+
+修那一行，或在该行加 `agent-lessons:allow`，或用 `git commit --no-verify`，或设 `AGENT_LESSONS_STRICT=0` 让它只警告不拦。钩子只拦真正可检测的东西（凭据、绝对家目录路径、>5 MB 大文件、不成对标记）；其余准则以清单形式打印。
+</details>
+
+<details>
+<summary><b>为什么钩子不检查全部 32 条准则？</b></summary>
+
+多数工程准则无法机器检查（“你的断言双向夹逼了吗？”无法从 diff 里检测）。假装检查它们的钩子会是一道永远通过的闸门 —— 比没有闸门更坏，因为它买走注意力（见 `hooks/pre-commit` 第 9–14 行）。
+</details>
+
+---
+
+## 引用
+
+如果你用了这些准则、安装器或提交钩子，请引用：
+
+```bibtex
+@software{on9z_agent_lessons_2026,
+  author  = {{ON9z}},
+  title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
+  year    = {2026},
+  version = {1.5.4},
+  url     = {https://github.com/ON9z/hoh-lun-ong-gow},
+  note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
+}
+```
+
+机器可读元数据见 [`CITATION.cff`](CITATION.cff)。
 
 ---
 
@@ -365,14 +556,19 @@ install\install.cmd status                                     # cmd.exe
 
 ---
 
-## 目錄
+## 倉庫地圖 —— 從這裡開始看
 
-| 檔案 | 內容 |
-|---|---|
-| [`docs/01-failure-modes-in-long-horizon-collaboration.md`](docs/01-failure-modes-in-long-horizon-collaboration.md) | **按能力維度分類的失效模式**：指令遵循 / 長上下文檢索 / 工具使用 / 程式碼生成與自我修改 / 推理 / 事實性與自我評估 / 多步與代理協作。每條含：現象 · 最小重現 · 緩解 · 對模型方的建議 |
-| [`docs/02-mechanisms-for-ai-assisted-engineering.md`](docs/02-mechanisms-for-ai-assisted-engineering.md) | **把「批評教訓」變成機制的一套做法**：四道門判據 / 準則自動注入 / 錯誤類型字典 / 清單對帳鉤子 / 派工模板 / **子 Agent 與團隊的使用判據與反例** / 預測到期 / 授權邊界 / 單一事實源 / 機制自證 |
-| [`docs/03-portable-mechanism-design.md`](docs/03-portable-mechanism-design.md) | **讓機制跨 Agent 生效**：宿主能力矩陣 / **五層設計 L0–L4** / 為什麼**提交鉤子**是跨 Agent 的最大公約數 / 能力偵測 / 逐層自證 / 隱私（診斷包只含結構不含內容） |
-| [`CHANGELOG.md`](CHANGELOG.md) | **逐版本的變更記錄** —— 每條用自己的話講清失效模式、背後的實測、以及它如何被驗證。目前 `v1.5.3`。 |
+| 路徑 | 是什麼 | 適合誰先看 |
+|---|---|---|
+| [`docs/01-failure-modes-in-long-horizon-collaboration.md`](docs/01-failure-modes-in-long-horizon-collaboration.md) | **按能力維度分類的失效模式**（指令遵循 / 長上下文檢索 / 工具使用 / 程式碼生成與自我修改 / 推理 / 事實性與自我評估 / 多步與代理協作）。每條含：現象 · 最小重現 · 緩解 · 對模型方的建議 | 想認出這些毛病 |
+| [`docs/02-mechanisms-for-ai-assisted-engineering.md`](docs/02-mechanisms-for-ai-assisted-engineering.md) | **把「批評教訓」變成機制的一套做法**：四道門判據 / 準則自動注入 / 錯誤類型字典 / 清單對帳鉤子 / 派工模板 / **子 Agent 與團隊的使用判據與反例** / 預測到期 / 授權邊界 / 單一事實源 / 機制自證 | 想看做法與它們的反例 |
+| [`docs/03-portable-mechanism-design.md`](docs/03-portable-mechanism-design.md) | **讓機制跨 Agent 生效**：宿主能力矩陣 / **五層設計 L0–L4** / 為什麼**提交鉤子**是跨 Agent 的最大公約數 / 能力偵測 / 逐層自證 / 隱私（只含結構不含內容） | 想把它移植到別的宿主或純 API 迴圈 |
+| [`guidelines/`](guidelines/) 與 [`guidelines/en/`](guidelines/en/) | 32 條單檔準則（中文 + 英文）。`判据：` 是安裝器派生注入區塊時讀取的機器可讀行。 | 想讀或提一條準則 |
+| [`install/`](install/) | `core.py`（單一事實源：install / status / sync / uninstall / selfcheck / report）+ 薄封裝 `install.sh`、`install.ps1`、`install.cmd` | 想裝上 32 條準則 |
+| [`hooks/pre-commit`](hooks/pre-commit) | 可移植的 L2 閘門：攔截憑證樣式字串、絕對家目錄路徑、>5 MB 大檔案、不成對的區塊標記；印出準則清單 | 想要一道能說「不」的閘門 |
+| [`tools/`](tools/) | `leak_scan.py`（工作區 + 全歷史 + 提交資訊）與 `check_lang_backticks.py`（簡繁程式碼 span 一致） | 想發布前自檢 |
+| [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | 鉤子的餵靶測試：已知壞樣本必須被攔，逃生口必須可用 | 改了鉤子 |
+| [`CHANGELOG.md`](CHANGELOG.md) | **逐版本的變更記錄** —— 用自己的話講清失效模式、背後的實測、如何被驗證。目前 `v1.5.4`。 | 想看某條準則背後的證據 |
 
 ---
 
@@ -418,22 +614,51 @@ install\install.cmd status                                     # cmd.exe
 本倉庫帶一個安裝器，把 32 條工程準則裝進你的 Agent 設定，並**冪等、可精確解除安裝**。
 
 ```bash
+# Unix / macOS / Git Bash
 sh    install/install.sh    install --agent claude            # 先 dry-run，看它要改什麼
 sh    install/install.sh    install --agent claude --apply    # 真的寫
-powershell -File install/install.ps1 status                   # Windows
-install\install.cmd status                                     # cmd.exe
+sh    install/install.sh    status
 ```
-`--agent` 支援 `claude` / `codex` / `cursor` / `generic`（後者只需給一個目錄）。
+```bat
+REM Windows cmd.exe（在倉庫根目錄執行）
+install\install.cmd status
+install\install.cmd install --agent claude
+install\install.cmd install --agent claude --apply
+```
+```powershell
+# Windows PowerShell（預設策略是 Restricted —— 只對這一次執行繞過）
+powershell -ExecutionPolicy Bypass -File install\install.ps1 status
+powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --apply
+```
+`--agent` 支援 `claude` / `codex` / `cursor` / `generic`。`--lang` 選擇注入區塊的語言：`zh`（首次安裝預設）或 `en`；**不給則沿用區塊裡已記錄的語言**（`--teams` 同理）。`--target <dir>` 指定專案根目錄：它只移動 `cursor`/`generic` 的目標檔與 L2 鉤子；`claude`/`codex` 總是寫各自的用戶級檔案。
 
-**⇒ 裝完先跑 `install/core.py selfcheck`** —— 安裝器**自己也要被驗**，它會告訴你每一層裝沒裝上。
-`install/core.py report` 生成**只含結構、不含內容**的診斷包，用於貼 issue。
+### `--agent` 會改哪些檔案
+
+| `--agent` | 目標檔案 | 說明 |
+|---|---|---|
+| `claude` | `~/.claude/CLAUDE.md`（或 `$CLAUDE_CONFIG_DIR/CLAUDE.md`） | 用戶級：該用戶的所有專案 |
+| `codex` | `~/.codex/AGENTS.md`（或 `$CODEX_HOME/AGENTS.md`） | 用戶級：所有 Codex 專案 |
+| `cursor` | `<target>/AGENTS.md`（`--target` 預設目前目錄） | 專案級 |
+| `generic` | `<target>/AGENTS.md`（傳 `--target <dir>`） | 專案級；任何會讀根目錄檔案的 Agent |
+
+L2 鉤子裝到 `<target>/.git/hooks/pre-commit`（除非給 `--no-git-hook`；它拒絕覆蓋不是自己裝的鉤子）。
+
+**⇒ 裝完先驗證安裝本身**（全程不連網；工具在任何區域設定下都輸出中文，全部通過時退出碼 0）：
+
+```bash
+python -X utf8 install/core.py selfcheck        # 結構 + 中英對偶 + 派生區塊 + 版本/tag/CHANGELOG
+python -X utf8 install/core.py status           # 裝了什麼、與準則是否一致
+python -X utf8 tests/test_precommit_hook.py     # 提交鉤子的餵靶測試
+python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交資訊
+```
+`python -X utf8 install/core.py report` 產生**只含結構、不含內容**的診斷包，用於貼 issue。
 
 ### 三條你一開始就要做的決定
 
 | 決定 | 怎麼定 |
 |---|---|
 | **agent teams 策略** | `--teams=always`（需要就自己開分身）/ **`ask`（預設：每次先問你）** / `never`（不開）。**不給則沿用上次的選擇**，升級不會把你的設定重設。 |
-| **裝哪幾層** | 安裝器**偵測**你的宿主支援到第幾層（見 `docs/03`），**只裝能裝的，並如實報告哪層沒裝上**。 |
+| **裝哪幾層** | 目前安裝器寫 L0 文字 + L1 區塊 + L2 git 鉤子（見 `docs/03` §4），**逐層回報裝上了還是沒有**（例如目標不在 git 倉庫裡就沒有 L2）。L3/L4 是設計目標，尚未偵測。 |
 | **提交鉤子** | 預設裝（它只寫進 `.git/hooks/`，本機、可逆）。它是**唯一不依賴宿主、又能真的說「不」**的一層。 |
 
 ## 前置與**不依賴**
@@ -460,6 +685,13 @@ install\install.cmd status                                     # cmd.exe
 - **發布前自檢**：`python tools/leak_scan.py` —— 它掃**工作區 + 全歷史提交 + 提交資訊**，
   三類介質。**「工作區乾淨」≠「倉庫乾淨」。**
 
+### 給貢獻者與維護者
+
+- **測試**：直接執行 —— `python -X utf8 tests/test_precommit_hook.py` 與 `python -X utf8 tests/test_installer_roundtrip.py`。`pytest tests/` 在這裡收集不到任何用例（測試檔是普通 `main()` 腳本）並以退出碼 5 結束。
+- **改一條準則**：同時改 `guidelines/NN-*.md` **和** `guidelines/en/NN-*.md`（兩邊都要有 `判据：` 行）；新增或改號還要改 `hooks/pre-commit` 裡手工清單；然後 `python -X utf8 install/core.py sync --agent generic --target . --apply`（重新派生 `AGENTS.md`）並跑 `python -X utf8 install/core.py selfcheck`。
+- **發版**：改 `install/core.py` 的 `VERSION`（單一事實源）→ 寫 `CHANGELOG.md` 條目 → 更新 README 每個語言段裡的 `vX.Y.Z` 版本聲明 → 跑 `selfcheck` → `git tag -a vX.Y.Z` → 發 GitHub Release（說明格式參照 `releases/v1.3.7.txt` / `releases/v1.5.4.txt`）。
+- **發布前**：`python -X utf8 tools/leak_scan.py`（工作區 + 全歷史 + 提交資訊）與 `python -X utf8 tools/check_lang_backticks.py`。
+
 ---
 
 ## 邊界（**請據此打折**）
@@ -479,8 +711,300 @@ install\install.cmd status                                     # cmd.exe
 
 ---
 
+## 常見問題
+
+<details>
+<summary><b>支援哪些 Agent？</b></summary>
+
+`claude`、`codex`、`cursor` 與 `generic`（任何會讀根目錄 `AGENTS.md` 的專案）。純 API 迴圈只能拿到 L0 文字（本 README 與 `docs/`）和 L2 提交鉤子。
+</details>
+
+<details>
+<summary><b>會有任何東西離開我的機器嗎？</b></summary>
+
+不會。沒有連網、沒有遙測、不需要 API key。安裝器只改你 Agent 設定裡一個帶標記的區塊，並把鉤子複製進 `<target>/.git/hooks/`；鉤子只在本地對你的暫存 diff 執行；`report` 只印出結構（路徑縮短成 `~`）。
+</details>
+
+<details>
+<summary><b>怎麼撤銷？</b></summary>
+
+`python -X utf8 install/core.py uninstall --agent <agent> --apply` 只刪那個帶標記的區塊和它裝的鉤子；你自己的文字會逐位元組還原（LF、CRLF、無尾換行的檔案都在 `tests/test_installer_roundtrip.py` 裡覆蓋）。不加 `--apply` 就是 dry-run。
+</details>
+
+<details>
+<summary><b>鉤子攔了我的提交 —— 怎麼辦？</b></summary>
+
+修那一行，或在該行加 `agent-lessons:allow`，或用 `git commit --no-verify`，或設 `AGENT_LESSONS_STRICT=0` 讓它只警告不攔。鉤子只攔真正可檢測的東西（憑證、絕對家目錄路徑、>5 MB 大檔案、不成對標記）；其餘準則以清單形式印出。
+</details>
+
+<details>
+<summary><b>為什麼鉤子不檢查全部 32 條準則？</b></summary>
+
+多數工程準則無法機器檢查（「你的斷言雙向夾逼了嗎？」無法從 diff 裡檢測）。假裝檢查它們的鉤子會是一道永遠通過的閘門 —— 比沒有閘門更壞，因為它買走注意力（見 `hooks/pre-commit` 第 9–14 行）。
+</details>
+
+---
+
+## 引用
+
+如果你用了這些準則、安裝器或提交鉤子，請引用：
+
+```bibtex
+@software{on9z_agent_lessons_2026,
+  author  = {{ON9z}},
+  title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
+  year    = {2026},
+  version = {1.5.4},
+  url     = {https://github.com/ON9z/hoh-lun-ong-gow},
+  note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
+}
+```
+
+機器可讀中繼資料見 [`CITATION.cff`](CITATION.cff)。
+
+---
+
 ## 授權
 
 見 [`LICENSE`](LICENSE)。
+
+---
+
+
+<a id="ja"></a>
+# エージェント協働における失敗モードとメカニズム構築
+
+**agent-lessons** — 長期的な AI エージェント協働のための、32 条のエンジニアリングガイドライン、ポータブルなインストーラー、git コミットフック。
+
+**やさしく言うと**：AI に長く仕事をさせるとき —— 一問一答ではなく、何十回・何百回とターンを重ね、ファイルを編集し、コマンドを実行し、副作用を残すとき —— **単発の評価ではまったく現れない問題**にぶつかります：
+
+- 「検証しました」と言うが、**実際には何も実行していない**；
+- チェックを追加したが、そのチェックは**決して失敗できない**；
+- 終わったつもりでいるが、**半分しか直していない**；
+- 3 つとも緑になっているが、その緑は**別のファイル**を証明している。
+
+**このリポジトリは、そうした問題の記録と、そこで編み出した一連の実践法です。**
+
+**できること 3 つ：**
+
+| やりたいこと | 使うもの |
+|---|---|
+| こうした失敗を**見つける** | `docs/01`：能力軸ごとに分類した失敗モード。各項目に 症状 / 最小再現 / 緩和策 |
+| 失敗を**防ぐ** | `docs/02` + `install/`：32 条のガイドラインと、きれいに導入・削除できるインストーラー。AI が**毎セッション読む場所**に置きます |
+| 失敗を**表面化させる** | `docs/03` + `hooks/`：コミットフック / センチネル / リークスキャン。「やっていない」と「間違ってやった」の両方を見えるようにします |
+
+**役に立つとき**：エージェントを作っている、または AI と長期に協働していて「終わったと言ったのに結果が違う」に遭ったとき。
+**役に立たないとき**：AI に 1〜2 個の質問をするだけのとき。または**モデルのベンチマーク比較**が欲しいとき（ここにはありません —— 下の「境界」を参照）。
+
+**このリポジトリには、特定のプロジェクト・業務・データ・個人情報は一切含まれていません** —— 例はすべて抽象化してあります。
+
+---
+
+## リポジトリマップ — まずここから
+
+| パス | 内容 | 向いている人 |
+|---|---|---|
+| [`docs/01-failure-modes-in-long-horizon-collaboration.en.md`](docs/01-failure-modes-in-long-horizon-collaboration.en.md) | **能力軸ごとの失敗モードの分類**（指示追従 / 長文脈検索 / ツール利用 / コード生成と自己改変 / 推論 / 事実性とメタ認知 / 多段・エージェント協働）。各項目：症状 · 最小再現 · 緩和策 · モデル開発者への提案 | 失敗を見つけたい人 |
+| [`docs/02-mechanisms-for-ai-assisted-engineering.en.md`](docs/02-mechanisms-for-ai-assisted-engineering.en.md) | **「批判と教訓」をメカニズムに変える実践**：四つの関門の判定基準 / ガイドラインの自動注入 / エラー型辞書 / チェックリスト照合フック / 派遣テンプレート / **サブエージェントとチームを使う基準と反例** / 予測の期限 / 権限の境界 / 単一の真実の源 / メカニズムの自己証明 | 実践とその反例を読みたい人 |
+| [`docs/03-portable-mechanism-design.en.md`](docs/03-portable-mechanism-design.en.md) | **メカニズムをエージェントをまたいで効かせる**：ホスト能力マトリクス / **5 層設計 L0–L4** / なぜ**コミットフック**が最も広い共通基盤か / 能力のプローブ / 層ごとの自己証明 / プライバシー（構造のみ、内容なし） | 別のホストや素の API ループへ移植したい人 |
+| [`guidelines/`](guidelines/) と [`guidelines/en/`](guidelines/en/) | 32 本の 1 ファイル 1 ガイドライン（中国語 + 英語）。`判据：` はインストーラーが注入ブロックを生成するときに読む機械可読な基準行です。 | ガイドラインを読みたい・提案したい人 |
+| [`install/`](install/) | `core.py`（単一の真実の源：install / status / sync / uninstall / selfcheck / report）+ 薄いラッパー `install.sh`・`install.ps1`・`install.cmd` | 32 条のガイドラインを入れたい人 |
+| [`hooks/pre-commit`](hooks/pre-commit) | ポータブルな L2 ゲート：資格情報らしき文字列、絶対ホームパス、>5 MB の大きなファイル、対応の取れないブロックマーカーをブロックし、ガイドラインのチェックリストを表示します | 「いや」と言えるゲートが欲しい人 |
+| [`tools/`](tools/) | `leak_scan.py`（作業ツリー + 全履歴 + コミットメッセージ）と `check_lang_backticks.py`（簡体字と繁体字のコード span の一致） | 公開前に確認したい人 |
+| [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | フックの餌テスト：既知の悪いサンプルは必ずブロックされ、エスケープハッチは必ず動く | フックを変更した人 |
+| [`CHANGELOG.md`](CHANGELOG.md) | **バージョンごとの変更履歴** —— 失敗モードを自分の言葉で、背後の計測と検証方法とともに記録。現在 `v1.5.4`。 | ガイドラインの根拠を知りたい人 |
+
+---
+
+## なぜ読む価値があるか（エージェント構築・長期 AI 協働をしているなら）
+
+よくある評価は、タスクを**単発・無状態・正解が一意**な問いに切り分けます。しかし長期協働の本当の性質は違います：
+
+| 次元 | よくある評価 | 長期エンジニアリング協働 |
+|---|---|---|
+| ターン数 | 1 | 数百〜数千、**文脈が圧縮される** |
+| 状態 | なし | **あり**（ファイル、データベース、未コミットの成果物、バックグラウンドプロセス） |
+| 正しさ | 単一点 | **プロセスの正しさ**（「やった」≠「正しくやった」） |
+| フィードバック | 即時 | **遅延し、部分的** |
+| ツール | なし / 少数 | **多数、しかも副作用あり** |
+
+**⇒ ここに記録されている失敗のほとんどは、単発の評価では見えません —— 「正解」と採点されるものさえあります。**
+
+---
+
+## すぐに持ち帰れる 3 つのこと
+
+**1. 四つの関門**（ある計測での 2 つの実例から）
+> **「作った」と「効いている」の間には四つの関門があります：①呼ばれる ②予算内に終わる ③消費される出力に実際に現れる ④誰かが読む。**
+> **どれか 1 つでも通らなければ、メカニズムは存在しないのと同じ —— しかも「もうある」という錯覚を与えます。**
+>
+> **受け入れ基準：「それが死んだ / 動かなかった / 途中で切られたとき、誰が気づく？」答えられなければ第 3・第 4 の関門は通っていません。**
+
+**2. 検証を第 1 層から第 2 層へ押し上げる**
+> 「やった」ではなく「**実際に効き、見られ、逆向きでも成り立つ**」。
+> 計測：ある 1 日で**「基準が空でも満たせてしまう」チェック**が **7 個**見つかりました（単位の不一致 / カバレッジ不足 / 有限回の再サンプリングが 0 を返す / 解像度が閾値に届かない / 許可リストの形 / 周期タスクにぶら下がった終端マーカー / ページングの完全性未検証）。
+> **判定基準：「この基準は、どんな入力なら偽になるか？」—— 答えられなければ、それは常に真かもしれません。**
+
+**3. ある動作を要求するなら、「許された実装方法」も一緒に与える**
+> 指示書には「既知の悪い版でチェックが失敗することを必ず検証せよ」とだけ書かれ、**「どうやって用意するか」は書かれていなかった**
+> ⇒ 実行者は**本番ファイルをその場で書き換えて**悪い版を作り、コマンドはタイムアウトしてバックグラウンドへ ⇒ **元に戻す手順は実行されなかった**
+> ⇒ 作業ツリーは**壊れた状態のまま**、何の表示もなく残った。
+
+---
+
+## インストール（**実行可能、文書だけではない**）
+
+このリポジトリには、32 条のエンジニアリングガイドラインをエージェントの設定に**冪等に、かつ正確にアンインストールできる形で**入れるインストーラーが付いています。
+
+```bash
+# Unix / macOS / Git Bash
+sh    install/install.sh    install --agent claude            # まず dry-run。何が変わるか見る
+sh    install/install.sh    install --agent claude --apply    # 実際に書き込む
+sh    install/install.sh    status
+```
+```bat
+REM Windows cmd.exe（リポジトリのルートで実行）
+install\install.cmd status
+install\install.cmd install --agent claude
+install\install.cmd install --agent claude --apply
+```
+```powershell
+# Windows PowerShell（既定のポリシーは Restricted —— この 1 回だけバイパスする）
+powershell -ExecutionPolicy Bypass -File install\install.ps1 status
+powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --apply
+```
+`--agent` は `claude` / `codex` / `cursor` / `generic` を受け付けます。`--lang` は注入ブロックの言語を選びます：`zh`（初回インストール時の既定）または `en`。**省略すると、ブロックにすでに記録されている言語を引き継ぎます**（`--teams` も同様）。`--target <dir>` はプロジェクトのルートを指定します：動くのは `cursor`/`generic` の対象ファイルと L2 フックだけです。`claude`/`codex` は常にそれぞれのユーザー単位のファイルに書きます。
+
+### `--agent` が編集するファイル
+
+| `--agent` | 対象ファイル | 備考 |
+|---|---|---|
+| `claude` | `~/.claude/CLAUDE.md`（または `$CLAUDE_CONFIG_DIR/CLAUDE.md`） | ユーザー単位：このユーザーの全プロジェクト |
+| `codex` | `~/.codex/AGENTS.md`（または `$CODEX_HOME/AGENTS.md`） | ユーザー単位：すべての Codex プロジェクト |
+| `cursor` | `<target>/AGENTS.md`（`--target` の既定は現在のディレクトリ） | プロジェクト単位 |
+| `generic` | `<target>/AGENTS.md`（`--target <dir>` を渡す） | プロジェクト単位。ルートのファイルを読むエージェントなら何でも |
+
+L2 フックは `--no-git-hook` を付けない限り `<target>/.git/hooks/pre-commit` に入ります（自分が入れたものではないフックは上書きしません）。
+
+**⇒ インストールの後は、インストール自体を検証する**（ネットワーク不要。ツールはどのロケールでも中国語で出力し、全チェック通過で終了コード 0）：
+
+```bash
+python -X utf8 install/core.py selfcheck        # 構造 + 中英の対偶 + 派生ブロック + バージョン/tag/CHANGELOG
+python -X utf8 install/core.py status           # 何が入っているか、ガイドラインと一致するか
+python -X utf8 tests/test_precommit_hook.py     # コミットフックの餌テスト
+python -X utf8 tools/leak_scan.py               # 作業ツリー + 全履歴 + コミットメッセージ
+```
+`python -X utf8 install/core.py report` は**構造のみ・内容なし**の診断バンドルを出力します（issue に貼る用）。
+
+### 最初に決める 3 つのこと
+
+| 決定 | 決め方 |
+|---|---|
+| **agent teams の方針** | `--teams=always`（必要なら自分でサブエージェント/チームを起動）/ **`ask`（既定：毎回まずあなたに聞く）** / `never`（起動しない）。**省略すると前回の選択が引き継がれます** —— アップグレードしても設定はリセットされません。 |
+| **入れる層** | 現在のインストーラーは L0 テキスト + L1 ブロック + L2 git フックを書きます（`docs/03` §4 参照）。**層ごとに入った／入らなかったを報告します**（例：対象が git リポジトリでなければ L2 なし）。L3/L4 は設計目標で、まだプローブしません。 |
+| **コミットフック** | 既定で入ります（`.git/hooks/` に書くだけで、ローカル・可逆）。**ホストに依存せず、本当に「いや」と言える唯一の層**です。 |
+
+## 前提と**依存しないもの**
+
+**前提はただ 1 つ：`git`**（L2 コミットフックに使います）。Python 3.8+ はインストーラーだけが必要で、**すべてオフラインで動きます**。
+
+**明示的に依存しないもの**（こちらの列のほうが大事です）：
+
+- ⛔ **特定のベンダーやモデルに依存しない** —— これらの観察は長期協働から来ており、**モデルやエージェントを替えても当てはまります**；
+- ⛔ **API キー不要、有料サービス不要、ネットワーク不要**；
+- ⛔ **superpowers などのスキルパッケージに依存しない** —— ここでのメカニズムは**プレーンテキスト + git フック**。プロジェクトのルートのファイルを読めるエージェントなら何でも使えます（素の API 呼び出し向けの層もあります —— `docs/03` の能力マトリクス参照）；
+- ⛔ **ワークフローを明け渡す必要はありません** —— アンインストールは 1 コマンド、元の文章は正確に復元されます（`selfcheck` に冪等性と復元のケースあり）。
+
+## フィードバック
+
+**問題・反例・「あなたのこの基準は私の環境では成り立たない」**、どれも歓迎します：
+
+- **バグ / インストールできない**：[新しい issue](../../issues/new?template=bug_report.yml) を立て、**`python -X utf8 install/core.py report` の出力を貼ってください**（バージョン、OS、どの層が入っているか、対象のパスと書き込み可否、ブロックの長さとハッシュだけを含む構造のみの情報です）。
+  **⚠ 設定ファイルの中身は貼らないでください** —— 他の人の私的な内容が入っている可能性があります。
+- **ガイドラインの追加・変更**：[ガイドライン提案](../../issues/new?template=guideline_proposal.yml) を使ってください。
+  **ガイドラインには `判据：` 行（実行可能で反証可能な一文）が必須**です —— 基準のないガイドラインは `selfcheck` から実行不能と判定されます。
+- **公開前の自己点検**：`python -X utf8 tools/leak_scan.py` —— **作業ツリー + 全履歴 + コミットメッセージ**の 3 媒体をスキャンします。
+  **「作業ツリーがきれい」≠「リポジトリがきれい」。**
+
+### コントリビューターとメンテナー向け
+
+- **テスト**：直接実行してください —— `python -X utf8 tests/test_precommit_hook.py` と `python -X utf8 tests/test_installer_roundtrip.py`。`pytest tests/` はここでは何も収集しない（テストファイルは普通の `main()` スクリプト）ので、終了コード 5 で終わります。
+- **ガイドラインを変える**：`guidelines/NN-*.md` **と** `guidelines/en/NN-*.md` の両方を編集（両方に `判据：` 行が必要）。追加・番号変更したら `hooks/pre-commit` の手書きリストも更新し、`python -X utf8 install/core.py sync --agent generic --target . --apply`（`AGENTS.md` を再生成）と `python -X utf8 install/core.py selfcheck` を実行します。
+- **リリース**：`install/core.py` の `VERSION`（単一の真実の源）を上げ、`CHANGELOG.md` に項目を追加し、README の各言語セグメントの `vX.Y.Z` 宣言を更新し、`selfcheck` を実行してから `git tag -a vX.Y.Z` し、GitHub Release を公開します（説明の書式は `releases/v1.3.7.txt` / `releases/v1.5.4.txt` を参照）。
+- **公開前**：`python -X utf8 tools/leak_scan.py`（作業ツリー + 全履歴 + コミットメッセージ）と `python -X utf8 tools/check_lang_backticks.py`。
+
+---
+
+## 境界（**割り引いて読む**）
+
+- **対照群なし、固定のタスク集合なし、反復計測なし** ⇒ **これでモデル間の比較はできません。**
+- **失敗だけを記録し、同じ時期の大量の成功した協働は記録していない** ⇒ **明確な選択バイアス。**
+- **単一の利用者の単一の環境**。一般性は未検証。
+- **一部の失敗はエージェントフレームワークに強く結びついている**（文脈の圧縮、サブエージェント協働）—— 純粋なモデル挙動ではありません。
+
+### ⚠️ 使う前に知っておくこと（**免責**）
+
+- **インストーラーはあなたのエージェント設定ファイルを変更します**（`~/.claude/CLAUDE.md`、`AGENTS.md` など）。**既定は dry-run**（`--apply` なしでは何も書かない）、**冪等**、**正確にアンインストール可能**（`selfcheck` に復元ケースあり）ですが、**あなたのファイルを変えます** —— **先に diff を見て、自分でバックアップし、自己責任で**（`LICENSE` の `AS IS` 条項が適用されます）。
+- **このリポジトリは 1 人の利用者の個人的な観察記録です。どのベンダーの公式資料でもなく、どのベンダーの立場も代表しません。**
+- **コミットフックはコミットをブロックします**（それが設計目的です）。逃げ道は 2 つ：`--no-verify` と `AGENT_LESSONS_STRICT=0`。
+
+---
+
+## FAQ
+
+<details>
+<summary><b>どのエージェントに対応していますか？</b></summary>
+
+`claude`、`codex`、`cursor`、`generic`（ルートの `AGENTS.md` を読むプロジェクトなら何でも）。素の API ループが受け取れるのは L0 のテキスト（この README と `docs/`）と L2 のコミットフックだけです。
+</details>
+
+<details>
+<summary><b>何かがマシンの外に出ていきますか？</b></summary>
+
+いいえ。ネットワークアクセスもテレメトリも API キーもありません。インストーラーはエージェント設定内の 1 つのマーカー付きブロックを編集し、フックを `<target>/.git/hooks/` にコピーするだけ。フックはローカルのステージ済み diff に対してだけ走り、`report` は構造のみを出力します（パスは `~` に短縮）。
+</details>
+
+<details>
+<summary><b>元に戻すには？</b></summary>
+
+`python -X utf8 install/core.py uninstall --agent <agent> --apply` はマーカー付きブロックと、それが入れたフックだけを削除します。あなた自身の文章はバイト単位で復元されます（LF・CRLF・末尾改行なしのファイルは `tests/test_installer_roundtrip.py` がカバー）。`--apply` を付けなければ dry-run です。
+</details>
+
+<details>
+<summary><b>フックにコミットを止められました —— どうすれば？</b></summary>
+
+その行を直す、その行に `agent-lessons:allow` を付ける、`git commit --no-verify` を使う、または `AGENT_LESSONS_STRICT=0` を設定して警告だけにする、のいずれかです。フックがブロックするのは本当に検出できるもの（資格情報、絶対ホームパス、>5 MB のファイル、対応の取れないマーカー）だけで、残りのルールはチェックリストとして表示されます。
+</details>
+
+<details>
+<summary><b>なぜフックは 32 条すべてをチェックしないのですか？</b></summary>
+
+ほとんどのエンジニアリングガイドラインは機械的にチェックできません（「あなたのアサーションは両側を挟んでいますか？」は diff からは検出できない）。チェックするふりをするフックは常に通るゲートになり、ゲートがないより悪いです —— 注意を買い取ってしまうからです（`hooks/pre-commit` の 9–14 行を参照）。
+</details>
+
+---
+
+## 引用
+
+これらのガイドライン、インストーラー、コミットフックを使う場合は、次を引用してください：
+
+```bibtex
+@software{on9z_agent_lessons_2026,
+  author  = {{ON9z}},
+  title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
+  year    = {2026},
+  version = {1.5.4},
+  url     = {https://github.com/ON9z/hoh-lun-ong-gow},
+  note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
+}
+```
+
+機械可読メタデータは [`CITATION.cff`](CITATION.cff) にあります。
+
+---
+
+## ライセンス
+
+[`LICENSE`](LICENSE) を参照してください。
 
 ---

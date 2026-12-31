@@ -1,0 +1,29 @@
+name: selfcheck
+on: [push, pull_request]
+
+jobs:
+  selfcheck:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # leak_scan also scans history blobs + commit messages
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: selfcheck (structure, zh/en parity, derived block, version/tag/CHANGELOG)
+        run: python -X utf8 install/core.py selfcheck
+      - name: pre-commit hook feed-target test
+        run: python -X utf8 tests/test_precommit_hook.py
+      - name: installer round-trip test (byte-exact restore, --lang, encodings, L2 hook, worktree)
+        run: python -X utf8 tests/test_installer_roundtrip.py
+      - name: leak-scan feed-target test
+        run: python -X utf8 tests/test_leak_scan.py
+      - name: CN-TW backtick parity
+        run: python -X utf8 tools/check_lang_backticks.py
+      - name: leak scan (working tree + history + commit messages)
+        run: python -X utf8 tools/leak_scan.py

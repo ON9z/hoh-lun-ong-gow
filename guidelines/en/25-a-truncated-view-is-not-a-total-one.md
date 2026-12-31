@@ -14,7 +14,7 @@ a fix, an existing rule, a check that already solved the problem.
 ⚠ because "I did not see that fix" reads as "that fix is not there",
 ⇒ and **acting on it damages what was right, with no signal telling you it was right**.
 
-**实例 (same night, twice; ⚠ and I had written a rule about the FIRST one an hour earlier)**:
+**Instance (same night, twice; ⚠ and I had written a rule about the FIRST one an hour earlier)**:
 
 ① **A guard I judged "did not fire"**: to verify a new check I ran
    `… 2>&1 | grep -E "…|FAIL|…" | head -14` ⇒ ⚠ **my FAIL was not among those 14 lines** ⇒
@@ -34,7 +34,7 @@ a fix, an existing rule, a check that already solved the problem.
    "`head` eats lines", ⛔ rather than as the **category** "any read that gives me only a slice cannot support a claim about the whole".
 ⇒ ⭐ **Write the criterion as a CATEGORY: ⛔ not "be careful with tool Y", but "this CLASS of action cannot support that CLASS of conclusion".**
 
-**⇒ 做法**:
+**⇒ How to apply**:
 
 ① **To claim a shape ⇒ read all of it**: the whole function / the whole file / the whole output.
    ⚠ When you must read in segments, **measure the total first** (`wc -l`, `grep -c`), then check

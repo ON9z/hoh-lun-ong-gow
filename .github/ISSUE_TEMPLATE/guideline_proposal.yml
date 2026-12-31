@@ -7,10 +7,12 @@ body:
       value: |
         Guidelines live in `guidelines/*.md` — **one file per guideline**, and the installer
         derives the injected block from them at runtime. So the useful shape of a proposal is a
-        *file*, not prose.
+        *file*, not prose. Add **both** the Chinese file and its English mirror
+        `guidelines/en/NN-*.md` with the same number — `selfcheck` checks that the two sets match.
 
-        The bar for a guideline is deliberately high: **it must carry a criterion** (a line
-        starting with `判据：` / `Criterion:`), and that criterion must be
+        The bar for a guideline is deliberately high: **it must carry a criterion** — a line
+        starting with `判据：` (the machine-readable marker; keep this exact prefix in both the
+        Chinese and English files — `install/core.py` looks for it), and that criterion must be
         **judgeable by a human or a machine at the moment of work** — not a virtue.
   - type: textarea
     id: incident

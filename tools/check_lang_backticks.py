@@ -30,9 +30,9 @@
 
 ## ⚠️ 接线状态
 
-**本文件目前是独立脚本，还没有接进 `install/core.py selfcheck [3]`。**
-按本仓库准则 09：**独立脚本 = 零消费者 = 死代码。**
-需要那一行接线（`core.py` 是别人的文件，故未代为修改）。
+**已接入 `install/core.py selfcheck [3]`**：selfcheck 会对真 README 的 zh-cn/zh-tw 段调用
+`problems()`，并调用 `selftest()` 跑下面四条喂靶（2027-01-01 起；此前只是独立脚本）。
+命令行仍可单独使用（`python tools/check_lang_backticks.py` / `--selftest`）。
 """
 from __future__ import annotations
 

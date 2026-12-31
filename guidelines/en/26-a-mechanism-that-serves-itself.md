@@ -10,11 +10,11 @@
 ⚠ Worse: **the more complete the machinery, the more tables / ledgers / manifests it must maintain** ⇒
 ⇒ **the direction is self-catalysing**: everything the machinery produces becomes something the machinery must now maintain.
 
-⚠ **⚠ And it is very hard to notice, because 【every step looks like work】**:
+⚠ **⚠ And it is very hard to notice, because every step looks like work**:
 every round produces output (commits, reports, audits, fixes), **every piece of output is genuine and useful**,
 ⭐ it is just that **the thing they serve is the machinery itself**.
 
-**实例 (single-operator single-machine automated system, measured 2026-09-29)**:
+**Instance (single-operator single-machine automated system, measured 2026-09-29)**:
 The user asked "**should there be this many guards (I think there is a defect)**". ⭐ I first measured the guards themselves:
 **12 guards = 5 invariant families, not one a duplicate of another** (each maps to a **different** recorded incident)
 ⇒ ⭐ **the defect is not in the number of guards**.
@@ -27,16 +27,16 @@ The user asked "**should there be this many guards (I think there is a defect)**
 | Task domain (data-pipeline fixes · backfill verification · caliber decisions) | ~10 (17%) |
 | ⭐⭐ **The reason the system exists** (producing a real business result) | **0** |
 
-⭐⭐ **Conclusion**: **the defect is not the number of guards, it is that 【no guard measures this sentence】**.
+⭐⭐ **Conclusion**: **the defect is not the number of guards, it is that no guard measures this sentence**.
 ⚠ And **the very round that wrote this rule** is one more machinery round: **40 minutes, 0 business output**.
 
-**⇒ 做法**:
+**⇒ How to apply**:
 
 ① **Build an output-composition meter**, ⛔ not a gate:
    classify the last N pieces of output by path/title and print **each category's share**.
    ⚠ **⛔ Do not wire it into the commit hook** — ⭐ that is **one more guard**, the **opposite** of "lighten the machinery".
    Keep it as a **diagnostic**: **run it by hand, or once per round at wrap-up**.
-② **Write the criterion in a form 【that depends on no threshold】**:
+② **Write the criterion in a form that depends on no threshold**:
    ⚠ "machinery share > 0.7 ⇒ red" **looks** like a criterion, but it is **a floating line** (measured 0.67 — two commits from it).
    ⭐ Use a **binary fact** instead: "**business results produced in this window = 0**" — ⚠ it contains **no tunable parameter**.
 ③ **⚠ The meter must disclose its own soft spot**: keyword classification **cannot tell "mentions" from "produces"**
@@ -53,7 +53,7 @@ The user asked "**should there be this many guards (I think there is a defect)**
 
 ⚠ **Common thread**: they all treat "**seeing only a part and taking it for the whole**",
 ⚠ and **this one is the most expensive**: 13 / 20 cost you **a class of objects** or **one path**,
-**this one costs you 【the entire budget of the system】 — and it looks like it is working, every single second.**
+**this one costs you the entire budget of the system — and it looks like it is working, every single second.**
 
 ---
 
@@ -66,9 +66,9 @@ paid while the real work was happening** ✓
 ⭐⭐ **In-flight criterion (⚠ decidable on the spot, ⛔ no window needed)**:
 
 ```
-① Before starting: declare the 【non-machinery deliverable】 of this run.
-② During it: any action that does 【not change that deliverable】 and 【does not clear a stated
-   blockage】 counts as one 【machinery action】.
+① Before starting: declare the non-machinery deliverable of this run.
+② During it: any action that does not change that deliverable and does not clear a stated
+   blockage counts as one machinery action.
 ③ Passing condition: machinery actions = 0.
 ```
 
@@ -85,7 +85,7 @@ paid while the real work was happening** ✓
 
 ## ⭐⭐ Revision (2026-10-01): the **pricing** that makes the machinery eat the budget — closing is dearer than re-checking
 
-判据：**"In this machinery, what does 【the correct action】 have to pay — and what does 【the cheaper action that replaces it】 have to pay?"**
+判据：**"In this machinery, what does the correct action have to pay — and what does the cheaper action that replaces it have to pay?"**
 ⚠ **If the latter is cheaper, and the former additionally carries risk ⇒ the agent will systematically do only the latter** ✓
 
 **⇒ Why** (this is the half this rule was missing — the first two revisions said "the machinery eats the budget", ⛔ they never said **why it gets selected**):
@@ -98,16 +98,16 @@ reduces the open-item count** ✓
 ⭐ **And a layer harder than "dearer" (added 2026-10-01, ⚠ first-hand measurement)**: in that system, **lowering the
 open-item count is blocked by an explicit rule** — the rule reads, verbatim: "**the leading marker is the item's
 own declaration — you may not change it to change the count**".
-⇒ ⭐ **So "closing one" is not 【expensive】, it is 【not permitted by default】** ✓
+⇒ ⭐ **So "closing one" is not expensive, it is not permitted by default** ✓
 ⚠ And that rule **is itself correct** (what it blocks is exactly "close things wrongly so the number looks good")
-⇒ ⭐ **but its price is that the count 【cannot fall quickly, by design】**,
+⇒ ⭐ **but its price is that the count cannot fall quickly, by design**,
 ⭐ so **seeing "net 0" over a given window neither proves idleness nor proves the machinery is broken** —
-⚠ **it may simply be 【a number that does not accept cleanup by design】** ✓
+⚠ **it may simply be a number that does not accept cleanup by design** ✓
 ⇒ ⭐⭐ **The right move is not to drive it down, but to**: ① do the ones that are **genuinely actionable**
 ② move the **non-actionable** ones (waiting on an external person / on an external condition / periodic and never
 closable / explicitly held) **off the main list** ✓
 
-⚠ **⚠ And it is very hard to notice, because 【both actions look like work】**:
+⚠ **⚠ And it is very hard to notice, because both actions look like work**:
 every commit is genuine, every one has wording, every one passes the checks, ⭐ it is just that **they changed no state at all**.
 
 **Instance (single-operator single-machine automated system, measured 2026-10-01)**: ⭐ measured over a **3.6-hour / 51-commit** window:
@@ -125,4 +125,4 @@ every commit is genuine, every one has wording, every one passes the checks, ⭐
 ⭐ **Plus one of the same origin**: that "open-item total" is itself a **composite metric** — it mixes
 genuine to-dos / waiting on an external person / waiting on an external condition / **periodic, never closable** / **done but not closed** / no re-check trace
 ⇒ ⚠ **optimising it as a KPI produces a reverse incentive** (⭐ e.g. **closing items wrongly** to bring the number down) ✓
-⇒ ⭐ **The right move: bucket by "can this be acted on" first, ⭐ watch 【the actionable bucket】, ⛔ not the total** ✓
+⇒ ⭐ **The right move: bucket by "can this be acted on" first, ⭐ watch the actionable bucket, ⛔ not the total** ✓

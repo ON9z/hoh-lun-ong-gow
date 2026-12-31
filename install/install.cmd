@@ -11,7 +11,10 @@ REM   install\install.cmd install --agent claude
 REM   install\install.cmd install --agent claude --apply
 REM   install\install.cmd uninstall --agent claude --apply
 setlocal
-REM Switch the console to UTF-8 so non-ASCII output renders (and does not crash).
+REM Switch the console to UTF-8 so non-ASCII output renders (and does not crash);
+REM remember the old code page and restore it before returning to the caller.
+set "OLDCP="
+for /f "tokens=2 delims=:" %%A in ('chcp 2^>nul') do set "OLDCP=%%A"
 chcp 65001 >nul 2>nul
 set "HERE=%~dp0"
 
@@ -26,12 +29,12 @@ REM Fall back to python3 / python, but SKIP the Microsoft Store stub
 REM (it exists on PATH yet only opens the Store when run).
 if not defined PY (
   where python3 >nul 2>nul && (
-    python3 -c "import sys" >nul 2>nul && set "PY=python3"
+    python3 -c "import sys; sys.exit(0 if sys.version_info>=(3,8) else 1)" >nul 2>nul && set "PY=python3"
   )
 )
 if not defined PY (
   where python >nul 2>nul && (
-    python -c "import sys" >nul 2>nul && set "PY=python"
+    python -c "import sys; sys.exit(0 if sys.version_info>=(3,8) else 1)" >nul 2>nul && set "PY=python"
   )
 )
 
@@ -47,4 +50,6 @@ if not defined PY (
 )
 
 %PY% "%HERE%core.py" %*
-exit /b %ERRORLEVEL%
+set "RC=%ERRORLEVEL%"
+if defined OLDCP chcp %OLDCP% >nul 2>nul
+exit /b %RC%
