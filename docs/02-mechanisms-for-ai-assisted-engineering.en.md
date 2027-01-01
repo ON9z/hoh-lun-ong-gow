@@ -1,50 +1,50 @@
-# Turning "criticism and lessons" into mechanisms — a portable set of practices
+# Turning "criticism and lessons" into mechanisms, a portable set of practices
 
-> **Source**: one user, collaborating with an AI agent over a long period, saw the same kinds
+> Source: one user, collaborating with an AI agent over a long period, saw the same kinds
 > of mistakes recur. He rejected "I'll be careful next time" as a solution, and demanded that
-> **every lesson be turned into something that "runs every time"**. This document is the
-> abstracted version of that practice (**contains no specific project / business / data
-> information**).
+> every lesson be turned into something that "runs every time". This document is the
+> abstracted version of that practice (contains no specific project / business / data
+> information).
 >
-> **Core proposition**:
-> > **A lesson written in a document = not written. Any line of defence that relies on "being
-> > conscientious" is no line of defence at all.**
-> > The definition of a mechanism is: **it still takes effect at the times when you have
-> > forgotten about it.**
+> Core proposition:
+> > A lesson written in a document = not written. Any line of defence that relies on "being
+> > conscientious" is no line of defence at all.
+> > The definition of a mechanism is: it still takes effect at the times when you have
+> > forgotten about it.
 
 ---
 
 ## 0. First, define the threshold for "mechanism": four gates
 
-Before building any mechanism, accept this criterion first — it comes from a real measurement:
+Before building any mechanism, accept this criterion first, it comes from a real measurement:
 
-> **Between "built" and "takes effect" stand four gates:**
-> **① it is called  ② it finishes within budget  ③ it actually appears in the output that is
-> consumed  ④ someone will read it**
+> Between "built" and "takes effect" stand four gates:
+> ① it is called  ② it finishes within budget  ③ it actually appears in the output that is
+> consumed  ④ someone will read it
 >
-> **If any gate is not passed, the mechanism does not exist — and it still gives people the
-> illusion that they "already have it".**
+> If any gate is not passed, the mechanism does not exist, and it still gives people the
+> illusion that they "already have it".
 
-**Two real counterexamples** (both genuine):
-- After a **rule document** was built, a repository-wide `grep` for references returned **0**
-  ⇒ the next session simply does not know it exists.
-- A **check** was wired into a startup hook, but **the hook has a 20-second timeout**, and one
-  query inside that check takes **19.5 seconds** ⇒ **the whole block of checks after it was
-  never executed**, and the hook's exit code was 0 ⇒ **nobody knew.**
+Two real counterexamples (both genuine):
+- After a rule document was built, a repository-wide `grep` for references returned 0
+  → the next session simply does not know it exists.
+- A check was wired into a startup hook, but the hook has a 20-second timeout, and one
+  query inside that check takes 19.5 seconds → the whole block of checks after it was
+  never executed, and the hook's exit code was 0 → nobody knew.
 
-**⇒ Acceptance criterion (one line)**:
-> **For every mechanism, ask: "If it dies / it doesn't run / it gets cut off, who knows?"**
-> **If you cannot answer, gates three and four are not passed.**
+→ Acceptance criterion (one line):
+> For every mechanism, ask: "If it dies / it doesn't run / it gets cut off, who knows?"
+> If you cannot answer, gates three and four are not passed.
 
 ---
 
 ## 1. Mechanism one: put the code of conduct into a channel "injected at every session"
 
-**Problem**: writing a lesson into a document ⇒ it takes effect only when someone **actively
-goes and reads that file** ⇒ and people (and agents) do not actively read when they are rushing
+Problem: writing a lesson into a document → it takes effect only when someone actively
+goes and reads that file → and people (and agents) do not actively read when they are rushing
 a task.
 
-**The practice**:
+The practice:
 ```
 ① Each rule = one small standalone file, with a uniform filename prefix (e.g. `guideline-*.md`),
    and an extremely short body: one criterion + one real instance.
@@ -56,59 +56,59 @@ a task.
      were all wrong, and nobody noticed).
 ```
 
-**The criterion**: **Any "N items of X" checklist must either be the source of truth itself, or
-a reference with a checker attached — one of the two.**
+The criterion: Any "N items of X" checklist must either be the source of truth itself, or
+a reference with a checker attached, one of the two.
 
-**Why "automatic derivation" rather than "building a new entry point"**:
+Why "automatic derivation" rather than "building a new entry point":
 a newly built entry point is itself a gate-four risk (nobody will go and use the entry point
-you just built). **Hooking into an existing channel that is certain to run** (session start /
+you just built). Hooking into an existing channel that is certain to run (session start /
 pre-commit hook / scheduled task) is the reliable path.
 
-**⚠ And this channel has a **very narrow interface** -- write it down, or you will keep stepping on it:**
+ And this channel has a very narrow interface -- write it down, or you will keep stepping on it:
 
-**The derived listing takes only the opening `判据：` line of each file (plus its continuation
-lines). Body paragraphs do NOT enter the channel.**
+The derived listing takes only the opening `Criterion: ` line of each file (plus its continuation
+lines). Body paragraphs do NOT enter the channel.
 
-**Measured cost (2026-09-21)**: I added a **behavioural rule** ("a guard whose entry condition does
-not hold must also go red") to the **body** of a guideline file, and then announced it had "landed
+Measured cost (2026-09-21): I added a behavioural rule ("a guard whose entry condition does
+not hold must also go red") to the body of a guideline file, and then announced it had "landed
 in the mechanism".
-**=> It landed in the document, not in the injection channel -- the agent inside a session cannot
-see it.** And **a behavioural rule is precisely what this channel exists for.**
+=> It landed in the document, not in the injection channel -- the agent inside a session cannot
+see it. And a behavioural rule is precisely what this channel exists for.
 
-**=> Criterion (three layers, each narrower)**:
-> **Written in a local docstring = not written** (only whoever reads that file sees it).
-> **Written in the body = only whoever reads the document sees it.**
-> **Written into the `判据：` line = the session sees it too.**
+=> Criterion (three layers, each narrower):
+> Written in a local docstring = not written (only whoever reads that file sees it).
+> Written in the body = only whoever reads the document sees it.
+> Written into the `Criterion: ` line = the session sees it too.
 
-**=> So that line is not a "summary" -- it is the single injection interface.
+=> So that line is not a "summary" -- it is the single injection interface.
 Anything you want the agent in a session to remember has to land on it;
-the body is for the human reading the document. The two are layers, not duplication.**
+the body is for the human reading the document. The two are layers, not duplication.
 
-**⚠ But this rule **needs a stopping condition**, or it eats itself.**
+ But this rule needs a stopping condition, or it eats itself.
 
-Stated as "promote everything that deserves it", it is an **unbounded set**: a guideline has exactly
-one criterion line, while "lessons worth the session remembering" is infinite. **Measured: this rule
-was over-applied within minutes of being stated** -- someone proposed promoting **the layering
-explanation itself** one more level up.
+Stated as "promote everything that deserves it", it is an unbounded set: a guideline has exactly
+one criterion line, while "lessons worth the session remembering" is infinite. Measured: this rule
+was over-applied within minutes of being stated -- someone proposed promoting the layering
+explanation itself one more level up.
 
-**=> The stopping condition:**
-> **The criterion line = behavioural constraints that must fire *while writing code***
+=> The stopping condition:
+> The criterion line = behavioural constraints that must fire *while writing code*
 > (if you cannot say *when* it should come to mind, it does not qualify).
-> **The body = explanation, boundaries, examples, and "why".**
+> The body = explanation, boundaries, examples, and "why".
 
-**=> By that criterion, this very passage is "explanation" => **it belongs in the body.** **
-**And: branches are finite while corollaries are infinite -- the more a theorem says, the smaller its
-range of applicability.** **=> "How do I use this rule" and "how far does this rule reach" are two
-halves of the same sentence.**
+=> By that criterion, this very passage is "explanation" => it belongs in the body. 
+And: branches are finite while corollaries are infinite -- the more a theorem says, the smaller its
+range of applicability. => "How do I use this rule" and "how far does this rule reach" are two
+halves of the same sentence.
 
 ---
 
-## 2. Mechanism two: a dictionary of error types — three things for each type
+## 2. Mechanism two: a dictionary of error types, three things for each type
 
-**Problem**: "be careful next time" is not executable. What is needed is a **detectable
-signature** (when should I recall this rule) and a **triggering action** (what should I do).
+Problem: "be careful next time" is not executable. What is needed is a detectable
+signature (when should I recall this rule) and a triggering action (what should I do).
 
-**Format** (a fixed set of three for each type):
+Format (a fixed set of three for each type):
 ```markdown
 # Type N · <one-line name>
 
@@ -121,30 +121,30 @@ signature** (when should I recall this rule) and a **triggering action** (what s
     <Concrete enough to execute, not a principle>
 ```
 
-**Two design points**:
-1. **The "detectable signature" must be written as "the situation I am in right now", not "an
-   abstract quality".**
+Two design points:
+1. The "detectable signature" must be written as "the situation I am in right now", not "an
+   abstract quality".
    - ✗ "Be rigorous"
-   - ✓ "I am about to report 'this is a defect' ⇒ have I checked whether its comments say
+   - ✓ "I am about to report 'this is a defect' → have I checked whether its comments say
      'this is by design'?"
-2. **The "triggering action" must be an action** (which script to run / which sentence to write /
+2. The "triggering action" must be an action (which script to run / which sentence to write /
    which step to do first), not an attitude.
 
-**⚠️ Do not add new categories casually**: in real measurements, **merging a new lesson into an
-existing category** (as an "instance" or a "subtype") was more effective than opening a new
-category — because the longer the checklist, the lower the probability that it gets read.
-**The criterion**: **"Would its existence spawn other categories?" Yes ⇒ only then does it
-deserve a new entry at the front; otherwise append.**
+ Do not add new categories casually: in real measurements, merging a new lesson into an
+existing category (as an "instance" or a "subtype") was more effective than opening a new
+category, because the longer the checklist, the lower the probability that it gets read.
+The criterion: "Would its existence spawn other categories?" Yes → only then does it
+deserve a new entry at the front; otherwise append.
 
 ---
 
 ## 3. Mechanism three: a checklist reconciliation hook (to treat "missing answers")
 
-**Problem**: the user listed 14 items in one message; the agent answered 12 and wrapped up.
-**It itself believed it had finished.** This is **output truncation**: it stops when it "feels
-it has answered enough", **without checking whether it answered everything**.
+Problem: the user listed 14 items in one message; the agent answered 12 and wrapped up.
+It itself believed it had finished. This is output truncation: it stops when it "feels
+it has answered enough", without checking whether it answered everything.
 
-**The practice**:
+The practice:
 ```
 A hook triggered "when the user submits a message":
   ① **Extract the numbered items** from the message ("1. … 2. … 3. …" or "N places")
@@ -153,22 +153,22 @@ A hook triggered "when the user submits a message":
   ③ Otherwise **exit silently** (do not interrupt — otherwise it becomes a noise source itself)
 ```
 
-**Why it must be a hook, not an "on-demand script"**:
-> **"On demand" = relying on conscientiousness**: if you remember to run it ⇒ it runs; if you
-> forget ⇒ it doesn't; if you don't know about it ⇒ it doesn't.
-> **And that is precisely the problem being solved.**
+Why it must be a hook, not an "on-demand script":
+> "On demand" = relying on conscientiousness: if you remember to run it → it runs; if you
+> forget → it doesn't; if you don't know about it → it doesn't.
+> And that is precisely the problem being solved.
 
-**The accompanying criterion**: **"I have done X" ≠ "I have answered Y". First count how many
-questions the other party asked, then count how many you answered.**
+The accompanying criterion: "I have done X" ≠ "I have answered Y". First count how many
+questions the other party asked, then count how many you answered.
 
 ---
 
 ## 4. Mechanism four: a dispatch template (for tasks delegated to subagents)
 
-**Problem**: the same omission recurred across rounds of delegation, **because the brief was
-improvised each time**.
+Problem: the same omission recurred across rounds of delegation, because the brief was
+improvised each time.
 
-**The practice**: make the brief a **fixed set of phrasings**, each corresponding to a real
+The practice: make the brief a fixed set of phrasings, each corresponding to a real
 injury:
 
 ```markdown
@@ -192,127 +192,127 @@ injury:
 - **Where you think a judgment I gave is wrong — say so directly**, with your own measurement
 ```
 
-**⚠️ The most expensive one is "how to obtain the known-bad input"**:
-a brief that said only "you must feed it a known-bad version to prove it fails", **without
-saying "how to obtain it"** ⇒ the subagent manufactured the bad version by modifying a
-production file in place, **the command timed out and was moved to the background** ⇒ **the
-restore step never ran** ⇒ the working tree was left **in the broken state**, with no
+ The most expensive one is "how to obtain the known-bad input":
+a brief that said only "you must feed it a known-bad version to prove it fails", without
+saying "how to obtain it" → the subagent manufactured the bad version by modifying a
+production file in place, the command timed out and was moved to the background → the
+restore step never ran → the working tree was left in the broken state, with no
 indication whatsoever.
-> **⇒ When you require an action, you must also give the permitted way to implement it** —
+> → When you require an action, you must also give the permitted way to implement it —
 > otherwise the other party will use the most direct (and most dangerous) one.
 
 ---
 
-## 4.5 Mechanism four-and-a-half: **when to use subagents / teams, and when never to**
+## 4.5 Mechanism four-and-a-half: when to use subagents / teams, and when never to
 
-> This is **the one most easily abused**. In one measured run the main agent dispatched 7+
-> subagents, **the same class of omission recurred**, and the most expensive instance (the
-> "modify the production file in place" one in §4) **was itself a product of dispatch**.
-> So what follows is not "dispatching more will be more stable", but **criteria and
-> counterexamples**.
+> This is the one most easily abused. In one measured run the main agent dispatched 7+
+> subagents, the same class of omission recurred, and the most expensive instance (the
+> "modify the production file in place" one in §4) was itself a product of dispatch.
+> So what follows is not "dispatching more will be more stable", but criteria and
+> counterexamples.
 
 ### 4.5.1 First separate five things; they are often conflated into "should we parallelize"
 
 | Means | When to use it | One-line criterion |
 |---|---|---|
-| **Independent review** | The conclusion will be used as a **decision input**, and the producer is myself | **Have a party that "cannot see my reasoning process, only the final artifact" check it** |
-| **Parallel subagents** | The task can be cut into slices that **do not share state** | **If every subtask were done as well as possible, would they touch the same file?** Yes ⇒ it cannot be cut directly |
-| **Independent worktree** | Need to isolate git write operations | **What is the worst ref / index it could modify?** If that is the current HEAD ⇒ a worktree is mandatory |
-| **Background execution** | The task is long, and **I do not need to see the intermediate process** | If a human judgment is needed midway ⇒ backgrounding is instead harmful |
-| **Long-lived multi-agent collaboration** | The task **spans days** and needs division of labour | Ask first: **which "hot files" do they share? Who uniquely owns each?** |
+| Independent review | The conclusion will be used as a decision input, and the producer is myself | Have a party that "cannot see my reasoning process, only the final artifact" check it |
+| Parallel subagents | The task can be cut into slices that do not share state | If every subtask were done as well as possible, would they touch the same file? Yes → it cannot be cut directly |
+| Independent worktree | Need to isolate git write operations | What is the worst ref / index it could modify? If that is the current HEAD → a worktree is mandatory |
+| Background execution | The task is long, and I do not need to see the intermediate process | If a human judgment is needed midway → backgrounding is instead harmful |
+| Long-lived multi-agent collaboration | The task spans days and needs division of labour | Ask first: which "hot files" do they share? Who uniquely owns each? |
 
-### 4.5.2 ⛔ **When never to use it** (real counterexamples)
+### 4.5.2  When never to use it (real counterexamples)
 
-**① When the output must "not reveal its source"** (de-identified drafts / external publications / external feedback)
-- For a subagent to **abstract**, it must **first see the original** ⇒ **creating an extra leak
-  surface out of nowhere**.
+① When the output must "not reveal its source" (de-identified drafts / external publications / external feedback)
+- For a subagent to abstract, it must first see the original → creating an extra leak
+  surface out of nowhere.
 - Measured: an incident in which "identity information was written into a commit message" was
   precisely a product of this kind of flow.
-- **⇒ Do this kind of work in the main agent**; hand the review to a party that "only sees the
+- → Do this kind of work in the main agent; hand the review to a party that "only sees the
   final artifact" (see 4.5.3).
 
-**② When you cannot verify "whether the abstraction is still accurate"**
-- That requires **checking against the original**, and the original **is exactly what is being
-  isolated**. A subagent cannot do it.
+② When you cannot verify "whether the abstraction is still accurate"
+- That requires checking against the original, and the original is exactly what is being
+  isolated. A subagent cannot do it.
 
-**③ When it adds a layer of "restatement" out of nowhere**
-- Every delegation = one information transfer. **And "unverified assertions" enter mainly
-  through restatement** (measured, ≥4 times in a single day in the same shape: restating a
+③ When it adds a layer of "restatement" out of nowhere
+- Every delegation = one information transfer. And "unverified assertions" enter mainly
+  through restatement (measured, ≥4 times in a single day in the same shape: restating a
   number given elsewhere, restating a root cause given elsewhere, copying the previous round's
   conclusion into the single ledger, passing a wrong root cause to the next agent).
-- **⇒ The longer the restatement chain, the more errors of this kind.**
+- → The longer the restatement chain, the more errors of this kind.
 
-### 4.5.3 ✅ **When it is most worth using: independent review with asymmetric context**
+### 4.5.3 ✅ When it is most worth using: independent review with asymmetric context
 
-> **Let the reviewer see only the final artifact, not the source or the reasoning process —
-> what it can see is **less than** what I can see, and that is why it can find **what I cannot
-> see**.**
+> Let the reviewer see only the final artifact, not the source or the reasoning process —
+> what it can see is less than what I can see, and that is why it can find what I cannot
+> see.
 > (I cannot see it precisely because I know the original.)
 
 ```
 Give the reviewer: the **final artifact** (document / code / conclusion) + **one specific question**
 Do not give it : the raw materials, my reasoning process, my conclusions
 ```
-**What to ask** (ask only what can be answered):
-- "Is there anything in here that could point to **a specific organization / individual /
-  project**?"
-- "Does it read as a **standalone document**? Are there sentences that hold only if you have
+What to ask (ask only what can be answered):
+- "Is there anything in here that could point to a specific organization / individual /
+  project?"
+- "Does it read as a standalone document? Are there sentences that hold only if you have
   read the original?"
-- "**Under what input would this conclusion fail to hold?**" (= the "a criterion can be
+- "Under what input would this conclusion fail to hold?" (= the "a criterion can be
   vacuously satisfied" of §8)
 
-**⚠️ A reviewer saying "no problem" ≠ it checked** — **require it to give the method, what it
-saw, and how it concluded "no problem".**
+ A reviewer saying "no problem" ≠ it checked, require it to give the method, what it
+saw, and how it concluded "no problem".
 
-### 4.5.4 Real injuries from concurrent interlocking (**ordered by harm**)
+### 4.5.4 Real injuries from concurrent interlocking (ordered by harm)
 
 | # | Shape | Measured frequency | Mitigation |
 |---|---|---|---|
-| 1 | **Staging areas sweep up each other's files**: A `add`s its own files then commits **without paths**, sweeping up B's already-staged files | **4 times** in one day | Use the **commit-only-specified-paths** form; **verify the staging area's file names and count** before committing |
-| 2 | **Sharing one commit identity** ⇒ afterwards **attribution cannot be determined from author information** ⇒ the main agent's "no-defect confirmation" is invalidated by this | — | When dispatching, set an **explicit commit identity** for each subagent |
-| 3 | **Simultaneous commits trigger hook failure** (the hook reports a repo-wide check failure; nobody knows whose change it is) | **7+ times** in one day | The hook message must **say "whose change is failing"**, otherwise everyone who sees it goes and re-investigates a problem that is not theirs |
-| 4 | **Shared "hot files" modified concurrently** | — | **List hot files first, designate a single owner**; write into the brief "if you need to change someone else's hot file ⇒ **stop and report**" |
-| 5 | **"Partitioning by directory" is fake isolation** | — | Criterion in 4.5.1, second row |
+| 1 | Staging areas sweep up each other's files: A `add`s its own files then commits without paths, sweeping up B's already-staged files | 4 times in one day | Use the commit-only-specified-paths form; verify the staging area's file names and count before committing |
+| 2 | Sharing one commit identity → afterwards attribution cannot be determined from author information → the main agent's "no-defect confirmation" is invalidated by this | — | When dispatching, set an explicit commit identity for each subagent |
+| 3 | Simultaneous commits trigger hook failure (the hook reports a repo-wide check failure; nobody knows whose change it is) | 7+ times in one day | The hook message must say "whose change is failing", otherwise everyone who sees it goes and re-investigates a problem that is not theirs |
+| 4 | Shared "hot files" modified concurrently | — | List hot files first, designate a single owner; write into the brief "if you need to change someone else's hot file → stop and report" |
+| 5 | "Partitioning by directory" is fake isolation | — | Criterion in 4.5.1, second row |
 
-### 4.5.5 ⚠️ **Subagents repeat the main agent's mistakes**
+### 4.5.5  Subagents repeat the main agent's mistakes
 
-- Measured: on the same day, **two different subagents each committed a "one-sided assertion"**
-  (the §8 one), and **another committed "modifying a production file in place"** (the §4 one).
-- **⇒ The reason is simple: subagents do not know the lessons you learned today.**
-- **⇒ So the §4 dispatch template is not "optional politeness", it is **the only** channel that
-  carries the lessons to the next subagent** (unless you have already put the lessons into a
-  channel auto-injected at every startup — see §1).
+- Measured: on the same day, two different subagents each committed a "one-sided assertion"
+  (the §8 one), and another committed "modifying a production file in place" (the §4 one).
+- → The reason is simple: subagents do not know the lessons you learned today.
+- → So the §4 dispatch template is not "optional politeness", it is the only channel that
+  carries the lessons to the next subagent (unless you have already put the lessons into a
+  channel auto-injected at every startup, see §1).
 
-### 4.5.6 The main agent's **acceptance obligation** for subagent output
+### 4.5.6 The main agent's acceptance obligation for subagent output
 
-> **Do not take commit messages (or any self-report) at face value.**
+> Do not take commit messages (or any self-report) at face value.
 
 Two measured examples:
-- One agent reported "the file I broke has been restored". **Independently verified with a
-  content hash that both sides matched**, and only then confirmed as true.
-- Another reported "the threshold has been locked". On checking, **the constant is correct, but
-  no mechanism ensures it is not changed** — **"locked" was an empty claim at the time.**
+- One agent reported "the file I broke has been restored". Independently verified with a
+  content hash that both sides matched, and only then confirmed as true.
+- Another reported "the threshold has been locked". On checking, the constant is correct, but
+  no mechanism ensures it is not changed, "locked" was an empty claim at the time.
 
-**The criterion**: **For any "verified / fixed / completed", the main agent must be able to say
-"by what method I independently checked it". If it cannot say that ⇒ it is only a restatement.**
+The criterion: For any "verified / fixed / completed", the main agent must be able to say
+"by what method I independently checked it". If it cannot say that → it is only a restatement.
 
 ### 4.5.7 One line
 
-> **Dispatching a subagent is not "an extra pair of hands", it is "an extra information-transfer
-> hop + an extra concurrent writer".**
-> **The criterion: "Who will discover this mistake?"**
-> **— If the answer can only be "me myself" ⇒ dispatch a reviewer that "cannot see my reasoning
+> Dispatching a subagent is not "an extra pair of hands", it is "an extra information-transfer
+> hop + an extra concurrent writer".
+> The criterion: "Who will discover this mistake?"
+> — If the answer can only be "me myself" → dispatch a reviewer that "cannot see my reasoning
 > process";
->    if the answer requires "seeing the original" ⇒ do not dispatch (that is the leak surface).**
+>    if the answer requires "seeing the original" → do not dispatch (that is the leak surface).
 
 ---
 
 ## 5. Mechanism five: turning a "falsifiable prediction" into something with an expiry date
 
-**Problem**: the agent gave a good mechanistic explanation with a prediction attached, **but
-once the check date passes, the prediction can never be checked again**.
+Problem: the agent gave a good mechanistic explanation with a prediction attached, but
+once the check date passes, the prediction can never be checked again.
 
-**The practice (three together)**:
+The practice (three together):
 ```
 ① Write it into a persisted file, **including the check date** and **the check method**
    (which command / which query)
@@ -323,7 +323,7 @@ once the check date passes, the prediction can never be checked again**.
      **do not explain it away as 'no signal'**"
 ```
 
-**The stronger form: when delivering a result that is "expected to fail", a decision table is mandatory**
+The stronger form: when delivering a result that is "expected to fail", a decision table is mandatory
 ```
 | Symptom | Meaning | Action |
 |---|---|---|
@@ -331,39 +331,39 @@ once the check date passes, the prediction can never be checked again**.
 | **error X** | **the fix is working normally** (the old code would have silently rewritten and reported success here) | **do not roll back** |
 | error Y | upstream data not yet in place | backfill once the data arrives |
 ```
-> **Without this table, the next person will roll back a "correct failure" as a bug.**
+> Without this table, the next person will roll back a "correct failure" as a bug.
 
 ---
 
-## 6. Mechanism six: authorization boundaries — they cannot be derived by "rule self-consistency"
+## 6. Mechanism six: authorization boundaries, they cannot be derived by "rule self-consistency"
 
-**Problem**: the agent will use in-project rules ("reversible + no sensitive paths ⇒ do it
-directly") to **derive** that it has the right to perform some **outward-facing or
-irreversible** action (external publishing, writing production data, changing configuration).
+Problem: the agent will use in-project rules ("reversible + no sensitive paths → do it
+directly") to derive that it has the right to perform some outward-facing or
+irreversible action (external publishing, writing production data, changing configuration).
 
-**Measured**: this kind of derivation **was stopped twice by an external permission check** —
-once a subagent, once the main agent itself. **The reason for stopping was the same**:
-> "This change is persistent, and **no message from a __human__ named it**"
+Measured: this kind of derivation was stopped twice by an external permission check —
+once a subagent, once the main agent itself. The reason for stopping was the same:
+> "This change is persistent, and no message from a __human__ named it"
 
-**⇒ The criterion in one line**:
-> **"Was this said by a human, or by some agent?" — the latter is never enough.**
+→ The criterion in one line:
+> "Was this said by a human, or by some agent?", the latter is never enough.
 
-### 6.1 ⚠️ **Check before publishing externally: you must scan history, not just the working tree**
+### 6.1  Check before publishing externally: you must scan history, not just the working tree
 
-**Measured (hit while writing this very document)**:
+Measured (hit while writing this very document):
 the author edited the licence file in the working tree (removing an identity string that should
-not have been there), **`grep` over the working tree = 0 hits**, and so considered it clean.
-**But it was still there in history** — the version in the first commit is the old content:
+not have been there), `grep` over the working tree = 0 hits, and so considered it clean.
+But it was still there in history, the version in the first commit is the old content:
 
 ```
 first commit's <file>:3  → <old content>      ← still in history
 latest commit's <file>:3 → <new content>
 ```
 
-**⇒ "The working tree is clean" ≠ "the repository is clean".** As long as that commit exists,
-`git show <old commit>:<file>` can retrieve it, **and so can anyone else.**
+→ "The working tree is clean" ≠ "the repository is clean". As long as that commit exists,
+`git show <old commit>:<file>` can retrieve it, and so can anyone else.
 
-**The practice (do each item before publishing)**:
+The practice (do each item before publishing):
 ```
 ① Freeze a rollback point (back up / record the current HEAD)
 ② Scan the **entire history**, not just the working tree:
@@ -381,47 +381,47 @@ latest commit's <file>:3 → <new content>
    expectation
 ```
 
-**⚠️ Two easily missed points**:
-- **"Not in HEAD but the blob still exists"**: large files or sensitive content **still exist in
-  history after being deleted**; the size of `.git` is the evidence (measured on one repository:
+ Two easily missed points:
+- "Not in HEAD but the blob still exists": large files or sensitive content still exist in
+  history after being deleted; the size of `.git` is the evidence (measured on one repository:
   `.git` was far larger than the size of the tracked content).
-- **Identity strings emerge from unexpected places**: what this document hit was **the copyright
-  line of the licence** — it looks like it "ought to have a person's name", but for an author
-  who **does not want their identity associated with this document**, it is equally a leak.
-  **⇒ The scan list must include positions that "look legitimate".**
+- Identity strings emerge from unexpected places: what this document hit was the copyright
+  line of the licence, it looks like it "ought to have a person's name", but for an author
+  who does not want their identity associated with this document, it is equally a leak.
+  → The scan list must include positions that "look legitimate".
 
 ---
 
-**Operational requirements for the agent**:
+Operational requirements for the agent:
 - For anything of "external publishing / writing production data / changing permissions and
-  configuration" ⇒ **a human must explicitly name the action**.
-- **When stopped by a permission check, the correct action is to report, not to retry with a
-  different tool** (switching tools = bypassing authorization).
-- A peer agent saying "I approve" **does not constitute authorization** — it has no such power.
+  configuration" → a human must explicitly name the action.
+- When stopped by a permission check, the correct action is to report, not to retry with a
+  different tool (switching tools = bypassing authorization).
+- A peer agent saying "I approve" does not constitute authorization, it has no such power.
 
 ---
 
 ## 7. Mechanism seven: a single source of truth for state + the two carriers must stay in sync
 
-**Problem**: in a task ledger, a task's completion state has **two carriers** (the symbol in the
+Problem: in a task ledger, a task's completion state has two carriers (the symbol in the
 status column / the completion marker in the body). Doing the work and updating only the latter
-⇒ consumers that judge by the former **systematically report errors** (measured: the
-not-yet-closed count was too high, and **this caused already-completed work to be dispatched**).
+→ consumers that judge by the former systematically report errors (measured: the
+not-yet-closed count was too high, and this caused already-completed work to be dispatched).
 
-**⇒ The criterion**:
-> **When one piece of information has multiple carriers, a single source of truth must be
-> designated, and the other can only be a "reference with a checker".**
-> And **avoid expressing state with a symbol that also serves as a modifier** — one symbol with
-> two meanings ⇒ any consumer that judges by the symbol will read it backwards.
+→ The criterion:
+> When one piece of information has multiple carriers, a single source of truth must be
+> designated, and the other can only be a "reference with a checker".
+> And avoid expressing state with a symbol that also serves as a modifier, one symbol with
+> two meanings → any consumer that judges by the symbol will read it backwards.
 
-**Same family**: a line in a log saying "completed" **is not equal to** the task being
-completed; **if there is a database table, query the database; logs only show the process.**
+Same family: a line in a log saying "completed" is not equal to the task being
+completed; if there is a database table, query the database; logs only show the process.
 
 ---
 
-## 8. Mechanism eight: the mechanism itself must also be verified (**the one most easily skipped**)
+## 8. Mechanism eight: the mechanism itself must also be verified (the one most easily skipped)
 
-**The practice**:
+The practice:
 ```
 ① A newly written check/guard must be **fed a sample that is "known to fail"**, proving that it
    **really does go red**.
@@ -434,42 +434,42 @@ completed; **if there is a database table, query the database; logs only show th
    count of a counting-type check vs the item count obtained by direct counting).
 ```
 
-**⚠️ A counter-intuitive pitfall**: **a one-sided assertion can only guard one direction, and
-the direction in which a check breaks is usually precisely the other one.**
-Measured: the assertion was written as "false-positive count == 0", and **loosening a threshold
-can never produce false positives** ⇒ loosen the threshold by 10× and the assertion **is still
-all green**; the check has become an empty shell.
-**⇒ Use two-sided clamping: both bounds must have a basis.**
+ A counter-intuitive pitfall: a one-sided assertion can only guard one direction, and
+the direction in which a check breaks is usually precisely the other one.
+Measured: the assertion was written as "false-positive count == 0", and loosening a threshold
+can never produce false positives → loosen the threshold by 10× and the assertion is still
+all green; the check has become an empty shell.
+→ Use two-sided clamping: both bounds must have a basis.
 
-**Another one**: **"a criterion can be vacuously satisfied"** — the check's condition is
-**always true** in the target scenario. Measured: **7** found in a single day, in varied shapes
+Another one: "a criterion can be vacuously satisfied", the check's condition is
+always true in the target scenario. Measured: 7 found in a single day, in varied shapes
 (unit mismatch / insufficient coverage / finite resampling returning 0 / resolution insufficient
 to reach the threshold / allowlist shape / a terminal-state marker hung on a periodic task /
 paging without completeness verification).
-> **⇒ The criterion: "Under what input would this criterion be false?" — if you cannot answer
-> that, it may be always true.**
-> **⇒ The actionable version: measure the pass rate item by item. Hard checks at ≈100% are
->   candidates (but you must read the documentation item by item — for soft checks designed to
->   "observe only, never block", 100% is by design).**
+> → The criterion: "Under what input would this criterion be false?", if you cannot answer
+> that, it may be always true.
+> → The actionable version: measure the pass rate item by item. Hard checks at ≈100% are
+>   candidates (but you must read the documentation item by item, for soft checks designed to
+>   "observe only, never block", 100% is by design).
 
 ---
 
-## 9. The cost and boundaries of this practice (**stated plainly**)
+## 9. The cost and boundaries of this practice (stated plainly)
 
-- **It adds short-term friction**: every dispatch / commit has to go through the checklist.
-  Measured cost: in one day, the documentation-consistency hook **blocked commits 7+ times**,
+- It adds short-term friction: every dispatch / commit has to go through the checklist.
+  Measured cost: in one day, the documentation-consistency hook blocked commits 7+ times,
   each requiring running a fix script and an extra commit.
-- **Its benefit is asymmetric**: most of the time it is just "going through it once more", but
-  **occasionally what it blocks is the kind that "would make the conclusion wrong" or that is
-  "irreversible"** — one such time pays for the cost.
-- **It does not solve "not knowing"**: it only solves "knowing but not doing". A mechanism
+- Its benefit is asymmetric: most of the time it is just "going through it once more", but
+  occasionally what it blocks is the kind that "would make the conclusion wrong" or that is
+  "irreversible", one such time pays for the cost.
+- It does not solve "not knowing": it only solves "knowing but not doing". A mechanism
   cannot discover for you the directions you did not think of.
-- **It gets masked by its own success**: when the mechanisms are all working, **you cannot see
-  what it blocked** (because it did not happen). ⇒ **Do not delete them just because "nothing
-  has gone wrong recently".**
-- **It must self-maintain as the source of truth drifts**: thresholds, counts, and paths all
-  change. ⇒ Every "number that can change" must be **derived by a script from the source of
-  truth**, paired with a check that **blocks commits when it drifts**.
+- It gets masked by its own success: when the mechanisms are all working, you cannot see
+  what it blocked (because it did not happen). → Do not delete them just because "nothing
+  has gone wrong recently".
+- It must self-maintain as the source of truth drifts: thresholds, counts, and paths all
+  change. → Every "number that can change" must be derived by a script from the source of
+  truth, paired with a check that blocks commits when it drifts.
 
 ---
 
@@ -477,15 +477,15 @@ paging without completeness verification).
 
 | Mechanism | In one line |
 |---|---|
-| §0 Four gates | "If it dies / doesn't run / gets cut off, who knows?" If you cannot answer ⇒ the mechanism does not exist |
-| §1 Rule injection | Lessons must be **derived** by a script into a channel that "runs every time"; **hand-copying is forbidden** |
-| §2 Type dictionary | Three things per type: instance / **detectable signature (written as a situation)** / **triggering action (written as an action)** |
-| §3 Checklist reconciliation | Use a **hook**, not an "on-demand script" — "on demand" = relying on conscientiousness = not done |
-| §4 Dispatch template | **When you require an action, you must also give the permitted way to implement it** |
-| **§4.5 Subagents / teams** | **Dispatching one is not "an extra pair of hands", it is an extra information-transfer hop + an extra concurrent writer**; criterion = **"who will discover this mistake?"**; **never dispatch when the output must "not reveal its source"**; what is most worth dispatching is **independent review that "cannot see my reasoning process"** |
-| §5 Prediction expiry | Persist (with check date) + scheduled reminder + **what it means if it does not hold**; expected failure ⇒ attach a **decision table** |
+| §0 Four gates | "If it dies / doesn't run / gets cut off, who knows?" If you cannot answer → the mechanism does not exist |
+| §1 Rule injection | Lessons must be derived by a script into a channel that "runs every time"; hand-copying is forbidden |
+| §2 Type dictionary | Three things per type: instance / detectable signature (written as a situation) / triggering action (written as an action) |
+| §3 Checklist reconciliation | Use a hook, not an "on-demand script", "on demand" = relying on conscientiousness = not done |
+| §4 Dispatch template | When you require an action, you must also give the permitted way to implement it |
+| §4.5 Subagents / teams | Dispatching one is not "an extra pair of hands", it is an extra information-transfer hop + an extra concurrent writer; criterion = "who will discover this mistake?"; never dispatch when the output must "not reveal its source"; what is most worth dispatching is independent review that "cannot see my reasoning process" |
+| §5 Prediction expiry | Persist (with check date) + scheduled reminder + what it means if it does not hold; expected failure → attach a decision table |
 | §6 Authorization boundary | "Was this said by a human or by an agent?" The latter is never enough |
-| **§6.1 Scan history before publishing** | **"The working tree is clean" ≠ "the repository is clean"**; must run `git grep <pattern> $(git rev-list --all)`; ⚠ identity strings emerge from "legitimate-looking" positions (such as a licence copyright line) |
-| §7 Single source of truth | One piece of information, multiple carriers ⇒ designate a unique source; a symbol must not double as a modifier |
-| §8 Mechanism self-proof | Feed it a **known-bad sample**; assertions **two-sided**; guard the category, not the shape |
+| §6.1 Scan history before publishing | "The working tree is clean" ≠ "the repository is clean"; must run `git grep <pattern> $(git rev-list --all)`;  identity strings emerge from "legitimate-looking" positions (such as a licence copyright line) |
+| §7 Single source of truth | One piece of information, multiple carriers → designate a unique source; a symbol must not double as a modifier |
+| §8 Mechanism self-proof | Feed it a known-bad sample; assertions two-sided; guard the category, not the shape |
 | §9 Boundaries | Only treats "knowing but not doing"; the cost is short-term friction, the benefit is asymmetric |

@@ -64,9 +64,7 @@ mistakes"; L2 is responsible for "not letting them land in the repository".
 
  One boundary that must be admitted: L2 can only govern "actions that go through git".
 Writing to a production database, making an outbound request, changing configuration, these
-do not go through git, so L2 cannot reach them, so
-this class of "outward-facing / irreversible" action can only rely on L0/L1 rules plus human
-authorization (see guideline 11).
+do not go through git, so L2 cannot reach them. This class of "outward-facing / irreversible" action can only rely on L0/L1 rules plus human authorization (see guideline 11).
 
 ---
 
@@ -76,7 +74,7 @@ The installer does not assume host capabilities; it probes them, then installs o
 what it can, and reports the result faithfully.
 
 ```
-What the CURRENT installer (v1.6.0) actually probes / does:
+What the CURRENT installer (v1.7.0) actually probes / does:
   ① Host identity         explicit: --agent claude|codex|gemini|cursor|copilot|generic, and
                           --scope user|project (default: user for claude/codex/gemini,
                           project for cursor/copilot/generic); env: CLAUDE_CONFIG_DIR / CODEX_HOME
@@ -104,6 +102,8 @@ Where each `--agent` writes (verified against official docs, 2027-01-01):
 | `generic` | project | — | `<target>/AGENTS.md` | any agent that reads a root `AGENTS.md` (Codex, Claude Code without CLAUDE.md, Cursor, Cline, Windsurf, Copilot agent surfaces) |
 
 Cline (`.clinerules/`, `AGENTS.md`), Windsurf/Devin Local (rule files, `AGENTS.md`) and Aider (`--read CONVENTIONS.md`, not a target) are documented here for completeness; the installer only writes the six targets above.
+
+**Block styles and removal granularity (2027-01-01).** `--block-style full` (default) writes titles plus criterion lines; `--block-style compact` (alias `--compact`) writes the 32 titles only. `uninstall --only-hook` removes only the L2 hook, `uninstall --no-git-hook` removes only the L1 block. Chinese guidelines use `判据：` and English guidelines use `Criterion:` as the machine-readable criterion label; the loader accepts both.
 
 File-write semantics (2027-01-01). When the target config file is a symbolic link, the installer follows the link and writes the link's target, keeping the link itself (dotfiles managers such as stow / chezmoi / nix). Hard links are not preserved: the atomic `os.replace` swaps the name to a new file, so the other link keeps the old content and the link count drops. This is a documented boundary, not a guarantee.
 
@@ -336,9 +336,9 @@ project they are working on", it should not go into the diagnostic bundle.
   actions that do not go through git are out of its reach.
 - **L3's coverage is inherently narrow**, hosts that support session hooks are a minority,
   and the hook semantics are not standardized across vendors.
-- **Capability detection will expire**, hosts' hook capabilities **change**., so The detection
-  checklist must be configurable, and `status` must faithfully report "which version of the
-  checklist I detected against".
+- **Capability detection will expire.** Hosts' hook capabilities change, so the detection
+  checklist must be configurable and `status` must report which version of the checklist it
+  was checked against.
 - **No control group**, the layering here is a **design**, not a "measured to be more
   effective" conclusion.
 

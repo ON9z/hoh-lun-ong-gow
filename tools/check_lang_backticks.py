@@ -156,12 +156,24 @@ def main() -> int:
         return 1
     sec = sections(p.read_text(encoding="utf-8"), anchor_re)
     na, nb = a.pair
+    used_split = False
+    if not ({"zh-cn", "zh-tw"} <= set(sec)) and p.name == "README.md":
+        # 拆文件版（2027-01-01 起）：README.zh-CN.md / README.zh-TW.md，整份文件即一段
+        split_map = {"zh-cn": "README.zh-CN.md", "zh-tw": "README.zh-TW.md"}
+        cand = {}
+        for k, fn in split_map.items():
+            fp = p.parent / fn
+            if fp.exists():
+                cand[k] = fp.read_text(encoding="utf-8")
+        if {"zh-cn", "zh-tw"} <= set(cand):
+            sec = cand
+            used_split = True
     for n in (na, nb):
         if n not in sec:
-            print(f"[!!] 找不到语段 `<a id=\"{n}\">`（现有：{sorted(sec)}）")
+            print(f"[!!] 找不到语段 `<a id=\"{n}\">` / 对应拆文件（现有：{sorted(sec)}）")
             return 1
 
-    print(f"比对：{na}  vs  {nb}   （{p.name}）")
+    print(f"比对：{na}  vs  {nb}   （{p.name}" + (" / split files" if used_split else "") + "）")
     print(f"  span 数：{na}={len(spans(sec[na]))}  {nb}={len(spans(sec[nb]))}")
     got = problems(na, sec[na], nb, sec[nb])
     if got:

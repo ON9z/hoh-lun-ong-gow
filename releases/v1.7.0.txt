@@ -1,0 +1,16 @@
+agent-lessons v1.7.0 — 2027-01-01
+=================================
+
+Feature release.
+
+- `--compact` / `--block-style compact`: titles-only block (zh ~1.0k tokens, en ~0.9k);
+  `--block-style full` switches back. The block records compact=1.
+- English guidelines use `Criterion:`; loader and English blocks emit it.
+- `guidelines/INDEX.md` groups the 32 guidelines by family (not injected).
+- README split into README.md, README.zh-CN.md, README.zh-TW.md, README.ja.md;
+  selfcheck checks structural parity across the four and the backtick tool compares
+  the two Chinese files.
+- `uninstall --only-hook` removes only the L2 hook; `--no-git-hook` removes only the block.
+- Plain-language pass over guidelines and docs 01-02 (symbols/bold/em dashes reduced);
+  full block now zh 4,077 chars (~2.8k tokens), en 10,699 chars (~2.6k tokens);
+  Claude Code measurement +2,581 input tokens for the zh block.

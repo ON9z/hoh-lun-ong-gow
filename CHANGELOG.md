@@ -6,6 +6,26 @@ with the single source of truth being `install/core.py: VERSION`.
 
 ---
 
+## [1.7.0] — 2027-01-01
+
+Feature release: compact block, English criterion label, guideline index, split README files, hook-only uninstall, and a plain-language pass over the rule corpus.
+
+### Added
+
+- `--compact` / `--block-style compact`: titles-only injected block (zh 1,523 chars / ~1.0k tokens; en 3,694 chars / ~0.9k tokens, Qwen2.5 BPE proxy); `--block-style full` switches back. The block remembers `compact=1` like `lang=` and `teams=`.
+- English guidelines now use `Criterion:` instead of `判据：`; the loader and renderer accept/emit both labels (`Criterion:` in English blocks).
+- `guidelines/INDEX.md` groups the 32 guidelines by family (not injected; the loader skips `index.md`).
+- README split into four files: `README.md` (English), `README.zh-CN.md`, `README.zh-TW.md`, `README.ja.md`; selfcheck checks structural parity across the four files and the backtick tool compares the two Chinese files.
+- `uninstall --only-hook` removes only the L2 hook; `uninstall --no-git-hook` removes only the L1 block (the two halves are now both available).
+- A one-line historical note is prepended to older GitHub Release bodies (hoh and the four research repos) so stale counts are not read as current.
+
+### Changed
+
+- Guidelines (zh/en) and docs 01–02 rewritten in the same plain style as the READMEs: decorative symbols removed, bold emphasis removed, em dashes reduced; the machine-readable criterion label is kept. Full block size is now zh 4,077 chars / ~2.8k tokens and en 10,699 chars / ~2.6k tokens (Qwen2.5 BPE proxy); a fresh Claude Code measurement showed +2,581 input tokens for the zh block.
+- docs/03 and README document compact mode, the Criterion label, the split README layout and hook-only uninstall.
+
+---
+
 ## [1.6.2] — 2027-01-01
 
 Fixes from an independent review of v1.6.1.

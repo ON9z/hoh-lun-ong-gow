@@ -382,6 +382,53 @@ def main() -> int:
         ok = r.returncode == 0 and "32 条准则" in r.stdout
         bad += 0 if ok else 1
         print(f"  {'[OK]' if ok else '[!!]'} --lang en 安装：打印 32 条准则   rc={r.returncode}")
+
+        # 18) 1.7.0：--compact 精简块（只列标题）+ 沿用 + 可切回 full
+        env_c = {"CLAUDE_CONFIG_DIR": str(d / "cfg_c"), "CODEX_HOME": str(d / "codex_c")}
+        tc = d / "cfg_c" / "CLAUDE.md"
+        r = run(["install", "--agent", "claude", "--no-git-hook", "--compact", "--apply"], env_c, d)
+        txtc = tc.read_text(encoding="utf-8", errors="replace") if tc.exists() else ""
+        ok_c1 = (r.returncode == 0 and "compact=1" in txtc and "  - 判据：" not in txtc
+                 and "- **[32] " in txtc)
+        r = run(["status", "--agent", "claude"], env_c, d)
+        ok_c2 = r.returncode == 0
+        r = run(["install", "--agent", "claude", "--no-git-hook", "--apply"], env_c, d)
+        txtc2 = tc.read_text(encoding="utf-8", errors="replace") if tc.exists() else ""
+        ok_c3 = r.returncode == 0 and txtc2 == txtc
+        r = run(["install", "--agent", "claude", "--no-git-hook", "--block-style", "full", "--apply"], env_c, d)
+        txtc3 = tc.read_text(encoding="utf-8", errors="replace") if tc.exists() else ""
+        ok_c4 = r.returncode == 0 and "compact=1" not in txtc3 and "  - 判据：" in txtc3
+        ok = ok_c1 and ok_c2 and ok_c3 and ok_c4
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} --compact 精简块：只列标题、沿用、可切回 full   rc={r.returncode}")
+        if not ok:
+            print("       ", ok_c1, ok_c2, ok_c3, ok_c4)
+
+        # 19) 1.7.0：uninstall --only-hook 只删钩子、保留块；--no-git-hook 只删块
+        repo_g = d / "repo_g2"
+        repo_g.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=str(repo_g), check=True)
+        hk = repo_g / ".git" / "hooks" / "pre-commit"
+        ag = repo_g / "AGENTS.md"
+        r = run(["install", "--agent", "generic", "--target", str(repo_g), "--apply"], env, d)
+        ok_i = r.returncode == 0 and hk.exists() and ag.exists()
+        r = run(["uninstall", "--agent", "generic", "--target", str(repo_g), "--only-hook", "--apply"], env, d)
+        ok_h = r.returncode == 0 and not hk.exists() and ag.exists() and "agent-lessons:BEGIN" in ag.read_text(encoding="utf-8", errors="replace")
+        r = run(["uninstall", "--agent", "generic", "--target", str(repo_g), "--no-git-hook", "--apply"], env, d)
+        ok_b = r.returncode == 0 and not ag.exists()
+        ok = ok_i and ok_h and ok_b
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} uninstall --only-hook 只删钩子、--no-git-hook 只删块   rc={r.returncode}")
+        if not ok:
+            print("       ", ok_i, ok_h, ok_b)
+
+        # 20) 1.7.0：英文块使用 Criterion: 标签（不再混中文「判据：」）
+        env_e = {"CLAUDE_CONFIG_DIR": str(d / "cfg_e"), "CODEX_HOME": str(d / "codex_e")}
+        r = run(["install", "--agent", "claude", "--no-git-hook", "--lang", "en", "--apply"], env_e, d)
+        te = (d / "cfg_e" / "CLAUDE.md").read_text(encoding="utf-8", errors="replace") if (d / "cfg_e" / "CLAUDE.md").exists() else ""
+        ok = r.returncode == 0 and "  - Criterion: " in te and "判据：" not in te
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} 英文块用 Criterion: 标签（无中文「判据：」）   rc={r.returncode}")
     finally:
         for _r, _ds, _fs in os.walk(d):
             for _n in _fs:

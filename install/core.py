@@ -44,7 +44,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "1.6.2"
+VERSION = "1.7.0"
 #   1.5.3 → 1.5.4（2027-01-01）：修三处「量到的 ≠ 写下的」/ 半句判据 / 跨平台缺陷 ——
 #   (a) `_read/_write` 改为**逐字节**读写（不再经 `read_text/write_text` 做换行翻译）
 #       ⇒ Windows 上 LF 原文件不再被悄悄翻成 CRLF；POSIX 上 CRLF 原文件也不再被改成 LF
@@ -116,11 +116,12 @@ TEAMS_POLICIES = ("always", "ask", "never")
 TEAMS_DEFAULT = "ask"
 
 
-def begin_line(teams: str = TEAMS_DEFAULT, lang: str = "zh") -> str:
+def begin_line(teams: str = TEAMS_DEFAULT, lang: str = "zh", compact: bool = False) -> str:
     # ⚠ 1.5.4：`lang=en` 只在非默认时写进标记行（与 teams 同一手法）——
     #   否则「装了英文块、下次 sync 没带 --lang」会把块**悄悄换回中文**（升级路径有损）。
     _l = " lang=en" if lang == "en" else ""
-    return f"<!-- agent-lessons:BEGIN v{VERSION} teams={teams}{_l} -->"
+    _c = " compact=1" if compact else ""
+    return f"<!-- agent-lessons:BEGIN v{VERSION} teams={teams}{_l}{_c} -->"
 
 
 def ask_teams() -> str:
@@ -167,6 +168,11 @@ def lang_of(text: str) -> str:
     """从已存在的 BEGIN 行读回块语言；读不到 / 非法 / 老块（无 lang 属性）⇒ `zh`（升级无损）。"""
     m = re.search(r"agent-lessons:BEGIN[^>]*?\blang=(en|zh)\b", text or "")
     return m.group(1) if m else "zh"
+
+
+def compact_of(text: str) -> bool:
+    """BEGIN 行是否带 compact=1（精简块：只列标题，省略判据行）。"""
+    return bool(re.search(r"agent-lessons:BEGIN[^>]*?\bcompact=1\b", text or ""))
 
 
 def teams_line(teams: str, lang: str = "zh") -> str:
@@ -241,6 +247,56 @@ def readme_lang_sections(path: Path) -> dict[str, tuple[int, int, int]]:
                          len(re.findall(r"^---\s*$", body, re.M)),
                          len(re.findall(r"^\|", body, re.M)),
                          len(re.findall(r"^```", body, re.M)))
+    return out
+
+
+README_SPLIT_FILES = {"english": "README.md", "zh-cn": "README.zh-CN.md",
+                      "zh-tw": "README.zh-TW.md", "ja": "README.ja.md"}
+
+
+def md_shape(text: str) -> tuple[int, int, int, int, int]:
+    """(##, ###, ---, table rows, fences) —— README 结构对偶的五项计数。"""
+    return (len(re.findall(r"^## ", text, re.M)),
+            len(re.findall(r"^### ", text, re.M)),
+            len(re.findall(r"^---\s*$", text, re.M)),
+            len(re.findall(r"^\|", text, re.M)),
+            len(re.findall(r"^```", text, re.M)))
+
+
+def readme_lang_texts(root: Path) -> dict[str, str]:
+    """读取 README 各语言正文：优先单文件锚点版；否则读拆文件版（README.md / README.zh-CN.md / ...）。"""
+    rp = root / "README.md"
+    if not rp.exists():
+        return {}
+    t = rp.read_text(encoding="utf-8")
+    parts = README_ANCHOR.split(t)
+    if len(parts) >= 5:
+        return {parts[i]: parts[i + 1] for i in range(1, len(parts) - 1, 2)}
+    out = {}
+    for key, name in README_SPLIT_FILES.items():
+        fp = root / name
+        if fp.exists():
+            out[key] = fp.read_text(encoding="utf-8")
+    return out
+
+
+def readme_parity_sections(root: Path) -> dict[str, tuple[int, int, int, int, int]]:
+    """README 各语言结构的五项计数；支持单文件锚点版与拆文件版。"""
+    rp = root / "README.md"
+    if not rp.exists():
+        return {}
+    t = rp.read_text(encoding="utf-8")
+    parts = README_ANCHOR.split(t)
+    if len(parts) >= 5:
+        out = {}
+        for i in range(1, len(parts) - 1, 2):
+            out[parts[i]] = md_shape(parts[i + 1])
+        return out
+    out = {}
+    for key, name in README_SPLIT_FILES.items():
+        fp = root / name
+        if fp.exists():
+            out[key] = md_shape(fp.read_text(encoding="utf-8"))
     return out
 
 
@@ -345,6 +401,8 @@ def load_guidelines(lang: str = "zh") -> list[tuple[str, str, str]]:
     if not gdir.is_dir():
         return out
     for f in sorted(gdir.glob("*.md")):
+        if f.name.lower() == "index.md":
+            continue
         text = f.read_text(encoding="utf-8")
         title = ""
         for ln in text.splitlines():
@@ -367,8 +425,9 @@ def load_guidelines(lang: str = "zh") -> list[tuple[str, str, str]]:
         while _i < len(_lines):
             ln = _lines[_i]
             s = ln.strip().lstrip("-* ").strip()
-            if not crit_lines and s.startswith("判据："):
-                crit_lines.append(s[len("判据："):].strip())
+            _m = re.match(r"^(?:判据：|Criterion:)\s*(.*)$", s)
+            if not crit_lines and _m:
+                crit_lines.append(_m.group(1).strip())
                 _i += 1
                 continue
             if crit_lines:
@@ -399,14 +458,17 @@ def load_guidelines(lang: str = "zh") -> list[tuple[str, str, str]]:
     return out
 
 
-def render_block(lang: str = "zh", teams: str = TEAMS_DEFAULT) -> str:
-    """渲染注入块。**必须由 `load_guidelines(lang)` 派生，不得写死。**"""
+def render_block(lang: str = "zh", teams: str = TEAMS_DEFAULT, compact: bool = False) -> str:
+    """渲染注入块。**必须由 `load_guidelines(lang)` 派生，不得写死。**
+
+    compact=True 时只输出 32 条标题（省略判据行），供上下文预算敏感的用户；完整版仍是默认。
+    """
     if teams not in TEAMS_POLICIES:
         teams = TEAMS_DEFAULT
     items = load_guidelines(lang)
     if lang == "en":
         head = [
-            begin_line(teams, lang),
+            begin_line(teams, lang, compact),
             f"# Engineering guidelines (agent-lessons v{VERSION})",
             "",
             "Derived from `guidelines/*.md`. Do not edit by hand — run `install/core.py sync`.",
@@ -414,27 +476,32 @@ def render_block(lang: str = "zh", teams: str = TEAMS_DEFAULT) -> str:
         ]
     else:
         head = [
-            begin_line(teams, lang),
+            begin_line(teams, lang, compact),
             f"# 工程准则（agent-lessons v{VERSION}）",
             "",
-            "以下由 `guidelines/*.md` **派生**（请勿手改本块；改准则后跑 `install/core.py sync`）。",
+            "以下由 `guidelines/*.md` 派生（请勿手改本块；改准则后跑 `install/core.py sync`）。",
             "",
         ]
     body = []
     for num, title, crit in items:
         body.append(f"- **[{num}] {title}**")
+        if compact:
+            continue
         if crit:
-            # ⚠ `判据：` **两种语言都不译** —— 它是机器接口（load_guidelines 靠它抽取）。
-            body.append(f"  - 判据：{crit}")
+            body.append(f"  - Criterion: {crit}" if lang == "en" else f"  - 判据：{crit}")
         else:
-            body.append("  - ⚠ （该准则缺少「判据：」行 —— 不可执行）"
+            body.append("  - （该准则缺少「判据：」行，不可执行）"
                         if lang != "en" else
-                        "  - [!!] This guideline has no `判据：` line -- not actionable")
+                        "  - [!!] This guideline has no `Criterion:` line -- not actionable")
     # ⚠ 2026-09-20 修：tail 原为**硬编码中文**，两种语言共用 ⇒ 英文块末尾会突然出现一句中文。
-    #   （自测发现：英文块里 13 处中文, 除 `判据：` 外还有这一句。）
-    tail = ["", teams_line(teams, lang), "",
-            ("See `docs/` for the full write-up." if lang == "en"
-             else "完整说明见仓库 `docs/`。"), END]
+    tail = ["", teams_line(teams, lang), ""]
+    if compact:
+        tail.append("Compact block: criteria omitted; see `guidelines/`." if lang == "en"
+                    else "精简块：已省略判据；详见 `guidelines/`。")
+    else:
+        tail.append("See `docs/` for the full write-up." if lang == "en"
+                    else "完整说明见仓库 `docs/`。")
+    tail.append(END)
     return "\n".join(head + body + tail) + "\n"
 
 
@@ -878,7 +945,9 @@ def cmd_install(a) -> int:
     # ⚠ 1.5.4：`--lang` 不给 ⇒ 沿用已有块的语言（`lang_of`；首次安装默认 zh），
     #   与 teams 的「升级无损」同一条判据。此前默认值写死 zh ⇒ sync 会把英文块换回中文。
     _lang = getattr(a, "lang", None) or lang_of(old)
-    block = render_block(_lang, _teams)
+    _style = getattr(a, "block_style", None) or ("compact" if compact_of(old) else "full")
+    _compact = (_style == "compact")
+    block = render_block(_lang, _teams, compact=_compact)
     _parent_missing = not tgt.parent.exists()
     if not _existed:
         # ⚠ 1.5.4：记录「文件是本工具新建的」—— 卸载后若内容为空则删除文件，不留 0 字节壳。
@@ -896,7 +965,7 @@ def cmd_install(a) -> int:
         return 2
     changed = new != old
     print(f"目标 : {tgt}")
-    print(f"内容 : {len(load_guidelines(_lang))} 条准则 · 块 {len(block.splitlines())} 行 · "
+    print(f"内容 : {len(load_guidelines(_lang))} 条准则 · {'精简块' if _compact else '完整块'} · 块 {len(block.splitlines())} 行 · "
           f"{'将改变文件' if changed else '无变化（已是最新）'}")
     if a.verbose or not a.apply:
         print("-" * 70)
@@ -935,6 +1004,14 @@ def cmd_install(a) -> int:
 
 
 def cmd_uninstall(a) -> int:
+    if getattr(a, "only_hook", False):
+        # 分层卸载：只删 L2 钩子，保留 L1 块（--no-git-hook 是另一半：只删块、保留钩子）
+        proj = Path(a.target) if a.target else Path.cwd()
+        print("-" * 70)
+        rc_hook = git_hook_uninstall(proj, a.apply)
+        if not a.apply:
+            print("（dry-run：未写。加 --apply 才会写）")
+        return rc_hook
     se = scope_error(a.agent, getattr(a, "scope", None))
     if se:
         print(f"[!!] {se}")
@@ -1040,7 +1117,7 @@ def cmd_status(a) -> int:
             continue
         cur = txt[span[0]: span[1]]
         # 用块里实际记的 lang / teams 去比对（否则英文块或 never 策略会被误报「不一致」）
-        same = _norm_block(cur) == render_block(lang_of(cur), teams_of(cur)).strip()
+        same = _norm_block(cur) == render_block(lang_of(cur), teams_of(cur), compact=compact_of(cur)).strip()
         if not same:
             rc = 1
         print(f"  {label:<22} {tgt}  —— [OK] 已装{'（与 guidelines 一致）' if same else '（⚠ 与 guidelines 不一致，跑 sync）'}{_note}")
@@ -1123,7 +1200,7 @@ def cmd_report(a) -> int:
                 else:
                     cur = txt[span[0]: span[1]]
                     # ⚠ 必须用**块里实际记的** teams / lang 去比对（否则英文块或 never 策略会假报不一致）。
-                    same = _norm_block(cur) == render_block(lang_of(cur), teams_of(cur)).strip()
+                    same = _norm_block(cur) == render_block(lang_of(cur), teams_of(cur), compact=compact_of(cur)).strip()
                     row.append(f"  - block: present, {len(cur)} chars, sha256={_sha(cur)}, "
                                f"matches-source={same}")
         else:
@@ -1162,6 +1239,7 @@ def cmd_sync(a) -> int:
                                           apply=a.apply, verbose=a.verbose,
                                           teams=getattr(a, "teams", None),
                                           scope=getattr(a, "scope", None),
+                                          block_style=getattr(a, "block_style", None),
                                           non_interactive=getattr(a, "non_interactive", False),
                                           no_git_hook=getattr(a, "no_git_hook", False)))
 
@@ -1481,16 +1559,38 @@ def cmd_selfcheck(a) -> int:
     #   ⇒ 「两份文件」这个对偶对象不存在了，但**「结构相等」这个不变式仍在，且更强**。
     #   ⚠ 不再对根目录跑 `doc_parity_problems`：那样会报「README.md 缺 README.en.md」假阳性
     #     （那个文件已被有意删除）。`AGENTS.md` 是派生文件，本来就不参与。
-    _langs = readme_lang_sections(ROOT / "README.md")
+    _langs = readme_parity_sections(ROOT)
     if not _langs:
-        print("    [--] README.md：没找到 `<a id=...>` 语段锚点（跳过）")
-    else:
+        print("    [!!] README 各语言文件/语段都没找到（单文件锚点版与拆文件版都不可用）")
+        bad += 1
+    elif set(_langs) != set(README_SPLIT_FILES):
+        print(f"    [!!] README 语言不齐：现有 {sorted(_langs)}，应为 {sorted(README_SPLIT_FILES)}")
+        bad += 1
+        _langs = {}
+    if _langs:
         _vals = set(_langs.values())
         _ok = len(_vals) == 1
-        print(f"    {'[OK]' if _ok else '[!!]'} README.md 各语段结构："
+        _layout = "拆文件" if not README_ANCHOR.search((ROOT / "README.md").read_text(encoding="utf-8")) else "单文件"
+        print(f"    {'[OK]' if _ok else '[!!]'} README 各语言结构（{_layout}）："
               + (f"全部相等 {sorted(_vals)[0]}" if _ok else f"**不相等** {dict(_langs)}"))
         if not _ok:
-            print("         ⇐ 三段是同一份文档的三种语言，`##`/`###`/`---`/表格行/围栏**五项**本就该相等")
+            print("         ⇐ 各语言是同一份文档的不同语言，`##`/`###`/`---`/表格行/围栏**五项**本该相等")
+            bad += 1
+        # 喂靶：拆文件版缺一节/多一行表格必须报（防新通路恒真）
+        try:
+            _sp = _dtmp / "split_shape"
+            _sp.mkdir(exist_ok=True)
+            (_sp / "README.md").write_text("# T\n\n## A\n\n| x |\n|---|\n", encoding="utf-8")
+            (_sp / "README.zh-CN.md").write_text("# T\n\n## A\n\n", encoding="utf-8")
+            (_sp / "README.zh-TW.md").write_text("# T\n\n## A\n\n| x |\n|---|\n", encoding="utf-8")
+            (_sp / "README.ja.md").write_text("# T\n\n## A\n\n| x |\n|---|\n", encoding="utf-8")
+            _sh = readme_parity_sections(_sp)
+            _split_red = len(set(_sh.values())) > 1 and len(_sh) == 4
+            print(f"    {'[OK]' if _split_red else '[!!]'} 喂靶：拆文件版只缺一行表格 ⇒ 报（拆后判据不恒真）")
+            if not _split_red:
+                bad += 1
+        except Exception as _e:
+            print(f"    [!!] 拆文件版喂靶自己坏了：{_e}")
             bad += 1
 
         # ⚠ 2026-09-21 接线：`tools/check_lang_backticks.py` 由**外部复核方**建出来时
@@ -1510,9 +1610,10 @@ def cmd_selfcheck(a) -> int:
         #       上一版守卫的 `if not path.exists(): return {}`、以及这一处。
         #     外部复核方在 `/tmp` 副本里删掉工具实测出来的，**没有碰真树**。
         _bt = ROOT / "tools" / "check_lang_backticks.py"
-        if not (_bt.exists() and {"zh-cn", "zh-tw"} <= set(_langs)):
+        _texts = readme_lang_texts(ROOT)
+        if not (_bt.exists() and {"zh-cn", "zh-tw"} <= set(_texts)):
             print("    [!!] CN↔TW 反引号检查**没能跑**："
-                  f"工具存在={_bt.exists()}，语段锚点齐全={ {'zh-cn','zh-tw'} <= set(_langs) }")
+                  f"工具存在={_bt.exists()}，语段/文件齐全={ {'zh-cn','zh-tw'} <= set(_texts) }")
             print("         ⇐ **前置条件不成立就是没跑，不是通过** —— 别把绿读成「已检查」")
             bad += 1
         else:
@@ -1521,9 +1622,7 @@ def cmd_selfcheck(a) -> int:
                 _sp = _ilu_bt.spec_from_file_location("alg_bt", _bt)
                 _m = _ilu_bt.module_from_spec(_sp)
                 _sp.loader.exec_module(_m)
-                _txt = (ROOT / "README.md").read_text(encoding="utf-8")
-                _sec = _m.sections(_txt, README_ANCHOR)
-                _pb = _m.problems("zh-cn", _sec["zh-cn"], "zh-tw", _sec["zh-tw"])
+                _pb = _m.problems("zh-cn", _texts["zh-cn"], "zh-tw", _texts["zh-tw"])
                 print(f"    {'[OK]' if not _pb else '[!!]'} CN↔TW 反引号集合（S→T 对代码 span 是恒等变换）"
                       + ("" if not _pb else f"：{len(_pb)} 处不一致"))
                 for _x in _pb:
@@ -1583,11 +1682,12 @@ def cmd_selfcheck(a) -> int:
         """文本里出现的、且**不等于**当前版本的 ``vX.Y.Z``（= 会腐烂的那种声明）。"""
         return {v for v in re.findall(r"`(v\d+\.\d+\.\d+)`", text) if v != _expect}
 
-    if not _readme.exists():
-        print("    [--] 跳过（README.md 不在）")
+    _ver_texts = readme_lang_texts(ROOT)
+    if not _ver_texts:
+        print("    [--] 跳过（README 各语言文件/语段不在）")
     else:
         _probe = _stale("Current: `v0.0.1`.")
-        _bad = _stale(_readme.read_text(encoding="utf-8", errors="replace"))
+        _bad = _stale("\n".join(_ver_texts.values()))
         if _probe != {"v0.0.1"}:
             print("    [!!] **喂靶失败** —— 连合成样本都没被识别 ⇒ 这条判据是假的")
             bad += 1
@@ -1692,7 +1792,7 @@ def cmd_selfcheck(a) -> int:
 
     print("[8] Citation 版本号（README 四语 BibTeX + CITATION.cff）")
     try:
-        _rd = (ROOT / "README.md").read_text(encoding="utf-8", errors="replace")
+        _rd = "\n".join(readme_lang_texts(ROOT).values())
         _cff = (ROOT / "CITATION.cff").read_text(encoding="utf-8", errors="replace")
         _pr = citation_version_problems(_rd, _cff, VERSION)
         if _pr:
@@ -1746,6 +1846,12 @@ def main() -> int:
                             "「不依赖宿主、又真的能说不」的一层，也是跨 agent 的兜底")
         p.add_argument("--non-interactive", action="store_true",
                        help="不问任何问题（CI/脚本/管道用）：首次安装直接取默认（teams=ask, lang=zh）")
+        p.add_argument("--block-style", choices=["full", "compact"], default=None,
+                       help="注入块样式：full（默认，标题+判据）/ compact（只列 32 条标题，省 token）。不给则沿用已有块。")
+        p.add_argument("--compact", dest="block_style", action="store_const", const="compact",
+                       help="同 --block-style compact")
+        p.add_argument("--only-hook", action="store_true",
+                       help="uninstall：只删 L2 git 钩子，保留 L1 块（与 --no-git-hook 相对：后者只删块、保留钩子）")
 
     for name in ("install", "sync", "uninstall"):
         common(sub.add_parser(name))
