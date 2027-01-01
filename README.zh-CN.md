@@ -10,7 +10,7 @@
 # Agent 协作的失效模式与机制建设
 
 
-生命周期：活跃维护，带版本发布；当前 `v1.7.2`。名称说明：`hoh-lun-ong-gow` 是项目最初创建时的仓库名（slug）；项目本身叫 agent-lessons。
+生命周期：活跃维护，带版本发布；当前 `v1.8.0`。名称说明：`hoh-lun-ong-gow` 是项目最初创建时的仓库名（slug）；项目本身叫 agent-lessons。
 
 要求：Python 3.8+（只用标准库）与 git。
 
@@ -57,7 +57,7 @@
 | [`hooks/pre-commit`](hooks/pre-commit) | 可移植的 L2 闸门：拦截凭据样式串、绝对家目录路径、>5 MB 大文件、不成对的块标记；打印准则清单 | 想要一道能说“不”的闸门 |
 | [`tools/`](tools/) | `leak_scan.py`（工作区 + 全历史 + 提交信息）与 `check_lang_backticks.py`（简繁代码 span 一致） | 想发布前自检 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | 钩子的喂靶测试：已知坏样本必须被拦，逃生口必须可用 | 改了钩子 |
-| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的变更记录，用自己的话讲清失效模式、背后的实测、如何被验证。当前 `v1.7.2`。 | 想看某条准则背后的证据 |
+| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的变更记录，用自己的话讲清失效模式、背后的实测、如何被验证。当前 `v1.8.0`。 | 想看某条准则背后的证据 |
 
 L0–L4 分层（`docs/03` 的设计分层）：L0 文本层（README/文档，靠模型或人自觉读）、L1 项目文件层（在 `AGENTS.md` / `CLAUDE.md` 之类文件里的标记块）、L2 提交钩子层（机器强制、能拦住提交）、L3 会话钩子层（注入提醒）、L4 外部调度层（CI 或计划任务告警）。安装器写 L0 + L1 + L2 并逐层报告；L3/L4 目前只是设计目标。
 
@@ -123,7 +123,7 @@ install\install.cmd install --agent claude --scope project --target C:\path\to\y
 powershell -ExecutionPolicy Bypass -File install\install.ps1 status
 powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --scope project --target C:\path\to\your-project --apply
 ```
-`--agent` 支持 `claude` / `codex` / `gemini` / `cursor` / `copilot` / `generic`。`--lang` 选择注入块的语言：`zh`（首次安装默认）或 `en`；不给则沿用块里已记录的语言（`--teams` 同理）。`--scope user`（`claude` / `codex` / `gemini` 的默认）写用户级文件；`--scope project` 写 `--target` 下的项目文件。`--target <dir>` 同时决定 L2 提交钩子装到哪里：请传你自己的项目目录，否则在本克隆仓库里运行会把钩子装进本仓库（目标为本仓库时安装器会打印警告）。`--non-interactive` 供脚本与 CI 跳过首次安装提问。`--compact`（或 `--block-style compact`）写只列标题的精简块；`--block-style full` 切回完整块。卸载时 `--only-hook` 只删 L2 钩子，`--no-git-hook` 只删块。
+`--agent` 支持 `claude` / `codex` / `gemini` / `cursor` / `copilot` / `generic`。`--lang` 选择注入块的语言：`zh`（首次安装默认）或 `en`；不给则沿用块里已记录的语言（`--teams` 同理）。`--scope user`（`claude` / `codex` / `gemini` 的默认）写用户级文件；`--scope project` 写 `--target` 下的项目文件。`--target <dir>` 同时决定 L2 提交钩子装到哪里：请传你自己的项目目录，否则在本克隆仓库里运行会把钩子装进本仓库（目标为本仓库时安装器会打印警告）。`--non-interactive` 供脚本与 CI 跳过首次安装提问。新安装默认写精简块（只列标题）；`--block-style full` 会加上判据行；已有块沿用里面记录的样式。卸载时 `--only-hook` 只删 L2 钩子，`--no-git-hook` 只删块。
 
 下载的是 ZIP 而不是 clone？解压后同样运行这些命令（`sh install/install.sh ...`、`install.cmd` 或 `install.ps1`）。L1 块照常安装。ZIP 里没有 `.git`，所以 L2 钩子会跳过（安装器会明说）；要在本仓库里用 L2 就改用 `git clone`，或者用 `--target` 指向你自己的 git 项目。自动化环境请把 `CLAUDE_CONFIG_DIR` / `CODEX_HOME` 指到临时目录，避免测试动到真实配置；Windows 上 `Path.home()` 读的是 `USERPROFILE`，不是 `HOME`。
 
@@ -158,7 +158,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 | 装哪几层 | 当前安装器写 L0 文本 + L1 块 + L2 git 钩子（见 `docs/03` §4），逐层报告装上了还是没有（例如目标不在 git 仓库里就没有 L2）。L3/L4 是设计目标，尚未探测。 |
 | 提交钩子 | 默认装（它只写进 `.git/hooks/`，本地、可逆）。它是唯一不依赖宿主、又能真的说"不"的一层。 |
 
-成本（2027-01-01 实测）。 注入块由宿主每会话加载一次，不是每轮都加载：中文（`zh`）4,077 字符 / 约 2.8k tokens，英文（`en`）10,699 字符 / 约 2.6k tokens（Qwen2.5 BPE 代理计数）；本机真实 Claude Code 调用（隔离配置、其默认模型）显示 `zh` 块增加 +2,581 input tokens。精简块（`--compact`，只列标题）中文约 1,523 字符 / 1.0k tokens，英文约 3,694 字符 / 0.9k tokens。L2 钩子不增加模型 token；一次干净提交会打印 32 行清单（Windows Git Bash 上约 2.2–2.4 KB，agent 若读取 commit 输出约 600 tokens；作者环境 2,353 B，另一台复核机 2,262 B；`AGENT_LESSONS_QUIET=1` 下 137–215 B），设 `AGENT_LESSONS_QUIET=1` 可只保留短摘要与拦截信息。本 README 与 `docs/` 不会被自动加载。
+成本（2027-01-01 实测）。 注入块由宿主每会话加载一次，不是每轮都加载。新安装默认写精简块（只列标题）：中文（`zh`）约 1,523 字符 / 1.0k tokens，英文（`en`）约 3,694 字符 / 0.9k tokens（Qwen2.5 BPE 代理计数）。完整块（`--block-style full`）加上判据行：中文 4,077 字符 / 约 2.8k tokens，英文 10,699 字符 / 约 2.6k tokens；本机真实 Claude Code 调用（隔离配置、其默认模型）显示完整 `zh` 块增加 +2,581 input tokens。L2 钩子不增加模型 token，默认安静（一次干净提交 137–215 B）；设 `AGENT_LESSONS_QUIET=0` 才会打印 32 行清单（Windows Git Bash 上约 2.2–2.4 KB，agent 若读取 commit 输出约 600 tokens）。本 README 与 `docs/` 不会被自动加载。
 
 证据基础。 准则 01–19 大多对应 `docs/01` 的失效模式条目；较后的准则（20–32）由机制推导而来，其证据是 `docs/02`、`tests/` 与 `selfcheck` 里的论证、反例和自测，而不是 `docs/01` 里另有一条事故记录。
 
@@ -235,7 +235,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 <details>
 <summary><b>钩子拦了我的提交，怎么办？</b></summary>
 
-修那一行，或在该行加 `agent-lessons:allow`，或用 `git commit --no-verify`，或设 `AGENT_LESSONS_STRICT=0` 让它只警告不拦。行内 `agent-lessons:allow` 只对家目录路径检查生效，对凭据样式永不生效；`AGENT_LESSONS_QUIET=1` 只压清单（拦截与错误照旧打印）。钩子只拦真正可检测的东西（凭据、绝对家目录路径、>5 MB 大文件、不成对标记）；其余准则以清单形式打印。
+修那一行，或在该行加 `agent-lessons:allow`，或用 `git commit --no-verify`，或设 `AGENT_LESSONS_STRICT=0` 让它只警告不拦。行内 `agent-lessons:allow` 只对家目录路径检查生效，对凭据样式永不生效；清单默认关闭（`AGENT_LESSONS_QUIET=0` 才显示）；拦截与错误始终打印。钩子只拦真正可检测的东西（凭据、绝对家目录路径、>5 MB 大文件、不成对标记）；其余准则以清单形式打印。
 </details>
 
 <details>
@@ -267,7 +267,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.7.2},
+  version = {1.8.0},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }

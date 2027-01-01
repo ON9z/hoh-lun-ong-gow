@@ -6,6 +6,16 @@ with the single source of truth being `install/core.py: VERSION`.
 
 ---
 
+## [1.8.0] — 2027-01-01
+
+Cost-optimal defaults, from the 2027-01-01 audit.
+
+- **Default block style is now `compact`** (titles only: zh 1,523 chars / ~1.0k tokens; en 3,694 chars / ~0.9k tokens). `--block-style full` (alias `--full`) adds the criterion lines; existing blocks keep the style recorded in them (`compact=1`), so upgrades are lossless.
+- **The hook is quiet by default** (`AGENT_LESSONS_QUIET` defaults to 1; a clean commit prints 137–215 B). Set `AGENT_LESSONS_QUIET=0` to print the 32-line checklist. Blocks and errors always print.
+- README (four files), docs/03 and costs updated; tests cover default-compact, explicit full, default-quiet and QUIET=0.
+
+---
+
 ## [1.7.2] — 2027-01-01
 
 Fixes from the 2027-01-01 read-only audit of the public repositories.

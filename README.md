@@ -10,7 +10,7 @@ English | [中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本�
 # Failure modes and mechanism-building in agent collaboration
 
 
-Lifecycle: active, versioned releases; current `v1.7.2`. Name: `hoh-lun-ong-gow` is the repository slug chosen when the project was first created; the project is called agent-lessons.
+Lifecycle: active, versioned releases; current `v1.8.0`. Name: `hoh-lun-ong-gow` is the repository slug chosen when the project was first created; the project is called agent-lessons.
 
 Requirements: Python 3.8+ (standard library only) and git.
 
@@ -61,7 +61,7 @@ example has been abstracted.
 | [`hooks/pre-commit`](hooks/pre-commit) | The portable L2 gate: blocks credential-shaped strings, absolute home paths, >5 MB blobs and unmatched block markers; prints the guideline checklist | want a gate that can say no |
 | [`tools/`](tools/) | `leak_scan.py` (working tree + full history + commit messages) and `check_lang_backticks.py` (CN↔TW code-span parity) | want to check before publishing |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | Feed-target tests for the hook: known-bad samples must be blocked; the escape hatches must work | changed the hook |
-| [`CHANGELOG.md`](CHANGELOG.md) | What changed, version by version, the failure mode in its own words, the measurement behind it, how it was verified. Current: `v1.7.2`. | want the evidence behind a guideline |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed, version by version, the failure mode in its own words, the measurement behind it, how it was verified. Current: `v1.8.0`. | want the evidence behind a guideline |
 
 Layers L0–L4 (design layers from `docs/03`): L0 text (README/docs the agent may read), L1 project-file block (a marked block in e.g. `AGENTS.md` / `CLAUDE.md`), L2 commit hook (machine-enforced gate that can block a commit), L3 session hook (injects a reminder), L4 external scheduling (CI or scheduled task that alerts). The installer writes L0 + L1 + L2 and reports each layer; L3/L4 are design targets.
 
@@ -139,7 +139,7 @@ install\install.cmd install --agent claude --scope project --target C:\path\to\y
 powershell -ExecutionPolicy Bypass -File install\install.ps1 status
 powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --scope project --target C:\path\to\your-project --apply
 ```
-`--agent` accepts `claude` / `codex` / `gemini` / `cursor` / `copilot` / `generic`. `--lang` chooses the injected block's language: `zh` (default on first install) or `en`; if omitted, the language already recorded in your block is kept (same for `--teams`). `--scope user` (default for `claude` / `codex` / `gemini`) writes the user-level file; `--scope project` writes the project file under `--target`. `--target <dir>` also sets where the L2 commit hook is installed: pass your own project directory, otherwise running from this cloned repository installs the hook into this clone (the installer prints a warning when the target is this repository). `--non-interactive` skips the first-install question for scripts and CI. `--compact` (or `--block-style compact`) writes a titles-only block; `--block-style full` switches back. On uninstall, `--only-hook` removes only the L2 hook and `--no-git-hook` removes only the block.
+`--agent` accepts `claude` / `codex` / `gemini` / `cursor` / `copilot` / `generic`. `--lang` chooses the injected block's language: `zh` (default on first install) or `en`; if omitted, the language already recorded in your block is kept (same for `--teams`). `--scope user` (default for `claude` / `codex` / `gemini`) writes the user-level file; `--scope project` writes the project file under `--target`. `--target <dir>` also sets where the L2 commit hook is installed: pass your own project directory, otherwise running from this cloned repository installs the hook into this clone (the installer prints a warning when the target is this repository). `--non-interactive` skips the first-install question for scripts and CI. New installs use the compact block (titles only) by default; `--block-style full` adds the criterion lines; existing blocks keep the style recorded in them. On uninstall, `--only-hook` removes only the L2 hook and `--no-git-hook` removes only the block.
 
 Downloaded the ZIP instead of cloning? Unzip it and run the same commands (`sh install/install.sh ...`, `install.cmd`, or `install.ps1`). The L1 block installs normally. A ZIP has no `.git`, so the L2 hook is skipped (the installer says so); use `git clone` if you want L2 inside this repository, or pass `--target` pointing at your own git project. In automation, point `CLAUDE_CONFIG_DIR` / `CODEX_HOME` at a temporary directory so tests never touch your real config; on Windows `Path.home()` reads `USERPROFILE`, not `HOME`.
 
@@ -174,7 +174,7 @@ python -X utf8 tools/leak_scan.py               # working tree + full history + 
 | Which layers to install | The current installer writes L0 text + the L1 block + the L2 git hook where available (see `docs/03` §4); it reports each layer as installed or not (e.g. a target that is not a git repository gets no L2). L3/L4 are design targets, not probed yet. |
 | Commit hook | Installed by default (it only writes into `.git/hooks/`, local and reversible). It is the only layer that does not depend on the host and can refuse a commit. |
 
-Cost (measured 2027-01-01). The injected block is loaded once per session by the host, not per turn: 4,077 characters / about 2.8k tokens in Chinese (`zh`) and 10,699 characters / about 2.6k tokens in English (`en`) under a Qwen2.5 BPE proxy; a Claude Code call on this machine (isolated config, its configured model) showed +2,581 input tokens for the `zh` block. A compact block (`--compact`, titles only) is 1,523 characters / about 1.0k tokens (zh) and 3,694 characters / about 0.9k tokens (en). The L2 hook adds no model tokens; on a clean commit it prints a 32-line checklist (about 2.2–2.4 KB on Windows Git Bash, roughly 600 tokens if the agent reads commit output; 2,353 B on the author's setup, 2,262 B on a second review machine, and 137–215 B with `AGENT_LESSONS_QUIET=1`), set `AGENT_LESSONS_QUIET=1` to keep only the short summary and block messages. This README and `docs/` are not loaded automatically.
+Cost (measured 2027-01-01). The injected block is loaded once per session by the host, not per turn. New installs default to the compact block (titles only): 1,523 characters / about 1.0k tokens in Chinese (`zh`) and 3,694 characters / about 0.9k tokens in English (`en`) under a Qwen2.5 BPE proxy. The full block (`--block-style full`) adds the criterion lines: 4,077 characters / about 2.8k tokens (zh) and 10,699 characters / about 2.6k tokens (en); a Claude Code call on this machine (isolated config, its configured model) showed +2,581 input tokens for the full `zh` block. The L2 hook adds no model tokens and is quiet by default (137–215 B on a clean commit); set `AGENT_LESSONS_QUIET=0` to print the 32-line checklist (about 2.2–2.4 KB on Windows Git Bash, roughly 600 tokens if the agent reads commit output). This README and `docs/` are not loaded automatically.
 
 Evidence base. Most guidelines 01–19 are illustrated by failure-mode entries in `docs/01`; later guidelines (20–32) are mechanism-derived, their evidence is the argument, counterexample and self-tests in `docs/02`, `tests/` and `selfcheck` rather than a separate incident entry in `docs/01`.
 
@@ -268,7 +268,7 @@ No. There is no network access, no telemetry and no API key. The installer edits
 <details>
 <summary><b>The hook blocked my commit, what now?</b></summary>
 
-Fix the line, or put `agent-lessons:allow` on that line, or use `git commit --no-verify`, or set `AGENT_LESSONS_STRICT=0` to make it warn only. The inline `agent-lessons:allow` marker is honoured for the home-path check only, never for credential-shaped strings; `AGENT_LESSONS_QUIET=1` suppresses only the checklist (blocks and errors still print). The hook blocks only what is detectable (credentials, absolute home paths, >5 MB blobs, unmatched markers); the remaining rules are printed as a checklist.
+Fix the line, or put `agent-lessons:allow` on that line, or use `git commit --no-verify`, or set `AGENT_LESSONS_STRICT=0` to make it warn only. The inline `agent-lessons:allow` marker is honoured for the home-path check only, never for credential-shaped strings; The checklist is off by default (`AGENT_LESSONS_QUIET=0` shows it); blocks and errors always print. The hook blocks only what is detectable (credentials, absolute home paths, >5 MB blobs, unmatched markers); the remaining rules are printed as a checklist.
 </details>
 
 <details>
@@ -300,7 +300,7 @@ If you use these guidelines, the installer or the commit hook, please cite:
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.7.2},
+  version = {1.8.0},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }

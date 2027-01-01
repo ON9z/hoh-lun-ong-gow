@@ -44,7 +44,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "1.7.2"
+VERSION = "1.8.0"
 #   1.5.3 → 1.5.4（2027-01-01）：修三处「量到的 ≠ 写下的」/ 半句判据 / 跨平台缺陷 ——
 #   (a) `_read/_write` 改为**逐字节**读写（不再经 `read_text/write_text` 做换行翻译）
 #       ⇒ Windows 上 LF 原文件不再被悄悄翻成 CRLF；POSIX 上 CRLF 原文件也不再被改成 LF
@@ -949,7 +949,12 @@ def cmd_install(a) -> int:
     # ⚠ 1.5.4：`--lang` 不给 ⇒ 沿用已有块的语言（`lang_of`；首次安装默认 zh），
     #   与 teams 的「升级无损」同一条判据。此前默认值写死 zh ⇒ sync 会把英文块换回中文。
     _lang = getattr(a, "lang", None) or lang_of(old)
-    _style = getattr(a, "block_style", None) or ("compact" if compact_of(old) else "full")
+    if getattr(a, "block_style", None):
+        _style = a.block_style
+    elif _has_block:
+        _style = "compact" if compact_of(old) else "full"
+    else:
+        _style = "compact"          # 1.8.0 default: titles-only block; --block-style full restores criteria
     _compact = (_style == "compact")
     block = render_block(_lang, _teams, compact=_compact)
     _parent_missing = not tgt.parent.exists()
@@ -1859,9 +1864,11 @@ def main() -> int:
         p.add_argument("--non-interactive", action="store_true",
                        help="不问任何问题（CI/脚本/管道用）：首次安装直接取默认（teams=ask, lang=zh）")
         p.add_argument("--block-style", choices=["full", "compact"], default=None,
-                       help="注入块样式：full（默认，标题+判据）/ compact（只列 32 条标题，省 token）。不给则沿用已有块。")
+                       help="注入块样式：compact（新装默认，只列 32 条标题）/ full（标题+判据）。已有块不给则沿用原样式。")
         p.add_argument("--compact", dest="block_style", action="store_const", const="compact",
-                       help="同 --block-style compact")
+                       help="同 --block-style compact（新装默认）")
+        p.add_argument("--full", dest="block_style", action="store_const", const="full",
+                       help="同 --block-style full")
         p.add_argument("--only-hook", action="store_true",
                        help="uninstall：只删 L2 git 钩子，保留 L1 块（与 --no-git-hook 相对：后者只删块、保留钩子）")
 

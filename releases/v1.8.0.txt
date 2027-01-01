@@ -1,0 +1,10 @@
+agent-lessons v1.8.0 — 2027-01-01
+=================================
+
+Cost-optimal defaults from the read-only audit.
+
+- Default block style is compact (titles only, ~1.0k tokens zh / ~0.9k en);
+  --block-style full (or --full) restores criteria; existing blocks keep their recorded style.
+- Hook quiet by default (AGENT_LESSONS_QUIET defaults to 1; clean commit 137-215 B);
+  AGENT_LESSONS_QUIET=0 prints the 32-line checklist. Blocks and errors always print.
+- README/docs/cost section updated; tests cover both defaults.

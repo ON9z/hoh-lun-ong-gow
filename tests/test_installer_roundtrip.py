@@ -383,9 +383,15 @@ def main() -> int:
         bad += 0 if ok else 1
         print(f"  {'[OK]' if ok else '[!!]'} --lang en 安装：打印 32 条准则   rc={r.returncode}")
 
-        # 18) 1.7.0：--compact 精简块（只列标题）+ 沿用 + 可切回 full
+        # 18) 1.8.0：新装默认 compact（只列标题）；已有块沿用；--block-style full 切回完整块
         env_c = {"CLAUDE_CONFIG_DIR": str(d / "cfg_c"), "CODEX_HOME": str(d / "codex_c")}
         tc = d / "cfg_c" / "CLAUDE.md"
+        r = run(["install", "--agent", "claude", "--no-git-hook", "--apply"], env_c, d)
+        txt_def = tc.read_text(encoding="utf-8", errors="replace") if tc.exists() else ""
+        ok_def_c = (r.returncode == 0 and "compact=1" in txt_def and "  - 判据：" not in txt_def
+                    and "- **[32] " in txt_def)
+        bad += 0 if ok_def_c else 1
+        print(f"  {'[OK]' if ok_def_c else '[!!]'} 新装默认 compact（只列标题）   rc={r.returncode}")
         r = run(["install", "--agent", "claude", "--no-git-hook", "--compact", "--apply"], env_c, d)
         txtc = tc.read_text(encoding="utf-8", errors="replace") if tc.exists() else ""
         ok_c1 = (r.returncode == 0 and "compact=1" in txtc and "  - 判据：" not in txtc
@@ -432,7 +438,7 @@ def main() -> int:
 
         # 20) 1.7.0：英文块使用 Criterion: 标签（不再混中文「判据：」）
         env_e = {"CLAUDE_CONFIG_DIR": str(d / "cfg_e"), "CODEX_HOME": str(d / "codex_e")}
-        r = run(["install", "--agent", "claude", "--no-git-hook", "--lang", "en", "--apply"], env_e, d)
+        r = run(["install", "--agent", "claude", "--no-git-hook", "--lang", "en", "--block-style", "full", "--apply"], env_e, d)
         te = (d / "cfg_e" / "CLAUDE.md").read_text(encoding="utf-8", errors="replace") if (d / "cfg_e" / "CLAUDE.md").exists() else ""
         ok = r.returncode == 0 and "  - Criterion: " in te and "判据：" not in te
         bad += 0 if ok else 1

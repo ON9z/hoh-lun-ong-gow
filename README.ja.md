@@ -10,7 +10,7 @@
 # エージェント協働における失敗モードとメカニズム構築
 
 
-ライフサイクル：アクティブ、バージョン付きリリースを継続。現在 `v1.7.2`。名前について：`hoh-lun-ong-gow` はプロジェクト作成当初のリポジトリ名（slug）で、プロジェクト名は agent-lessons です。
+ライフサイクル：アクティブ、バージョン付きリリースを継続。現在 `v1.8.0`。名前について：`hoh-lun-ong-gow` はプロジェクト作成当初のリポジトリ名（slug）で、プロジェクト名は agent-lessons です。
 
 必要条件：Python 3.8+（標準ライブラリのみ）と git。
 
@@ -55,7 +55,7 @@
 | [`hooks/pre-commit`](hooks/pre-commit) | ポータブルな L2 ゲート：資格情報らしき文字列、絶対ホームパス、>5 MB の大きなファイル、対応の取れないブロックマーカーをブロックし、ガイドラインのチェックリストを表示します | 「いや」と言えるゲートが欲しい人 |
 | [`tools/`](tools/) | `leak_scan.py`（作業ツリー + 全履歴 + コミットメッセージ）と `check_lang_backticks.py`（簡体字と繁体字のコード span の一致） | 公開前に確認したい人 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | フックの餌テスト：既知の悪いサンプルは必ずブロックされ、エスケープハッチは必ず動く | フックを変更した人 |
-| [`CHANGELOG.md`](CHANGELOG.md) | バージョンごとの変更履歴、失敗モードを自分の言葉で、背後の計測と検証方法とともに記録。現在 `v1.7.2`。 | ガイドラインの根拠を知りたい人 |
+| [`CHANGELOG.md`](CHANGELOG.md) | バージョンごとの変更履歴、失敗モードを自分の言葉で、背後の計測と検証方法とともに記録。現在 `v1.8.0`。 | ガイドラインの根拠を知りたい人 |
 
 L0–L4 の層（`docs/03` の設計層）：L0 テキスト層（README/ドキュメント。モデルまたは人の良心に頼る）、L1 プロジェクトファイル層（`AGENTS.md` / `CLAUDE.md` などのマーク付きブロック）、L2 コミットフック層（機械的に強制しコミットを止められる）、L3 セッションフック層（リマインダーを注入）、L4 外部スケジュール層（CI や定期タスクで通知）。インストーラーは L0 + L1 + L2 を書き、層ごとに報告します。L3/L4 は現時点では設計目標です。
 
@@ -120,7 +120,7 @@ install\install.cmd install --agent claude --scope project --target C:\path\to\y
 powershell -ExecutionPolicy Bypass -File install\install.ps1 status
 powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --scope project --target C:\path\to\your-project --apply
 ```
-`--agent` は `claude` / `codex` / `gemini` / `cursor` / `copilot` / `generic` を受け付けます。`--lang` は注入ブロックの言語を選びます：`zh`（初回インストール時の既定）または `en`。省略すると、ブロックにすでに記録されている言語を引き継ぎます（`--teams` も同様）。`--scope user`（`claude` / `codex` / `gemini` の既定）はユーザー単位のファイルに書き、`--scope project` は `--target` 下のプロジェクトファイルに書きます。`--target <dir>` は L2 コミットフックの入れ先も決めます：自分のプロジェクトのディレクトリを渡してください。このクローンしたリポジトリで実行すると、フックはこのクローンに入ります（対象がこのリポジトリ自身のときインストーラーが警告を出します）。`--non-interactive` はスクリプトや CI で初回インストールの質問を飛ばします。`--compact`（または `--block-style compact`）は見出しだけのコンパクトブロックを書き、`--block-style full` で戻します。アンインストールの `--only-hook` は L2 フックだけを、`--no-git-hook` はブロックだけを削除します。
+`--agent` は `claude` / `codex` / `gemini` / `cursor` / `copilot` / `generic` を受け付けます。`--lang` は注入ブロックの言語を選びます：`zh`（初回インストール時の既定）または `en`。省略すると、ブロックにすでに記録されている言語を引き継ぎます（`--teams` も同様）。`--scope user`（`claude` / `codex` / `gemini` の既定）はユーザー単位のファイルに書き、`--scope project` は `--target` 下のプロジェクトファイルに書きます。`--target <dir>` は L2 コミットフックの入れ先も決めます：自分のプロジェクトのディレクトリを渡してください。このクローンしたリポジトリで実行すると、フックはこのクローンに入ります（対象がこのリポジトリ自身のときインストーラーが警告を出します）。`--non-interactive` はスクリプトや CI で初回インストールの質問を飛ばします。新規インストールは既定で見出しだけのコンパクトブロックを書きます。`--block-style full` で基準行を追加し、既存ブロックは記録されたスタイルを引き継ぎます。アンインストールの `--only-hook` は L2 フックだけを、`--no-git-hook` はブロックだけを削除します。
 
 ZIP をダウンロードした場合（clone ではない） 解凍して同じコマンド（`sh install/install.sh ...`、`install.cmd`、`install.ps1`）を実行します。L1 ブロックは通常どおり入ります。ZIP には `.git` がないため L2 フックはスキップされます（インストーラーがその旨を表示します）。このリポジトリ内で L2 も使うなら `git clone` を、あるいは `--target` で自分の git プロジェクトを指定してください。自動化環境では `CLAUDE_CONFIG_DIR` / `CODEX_HOME` を一時ディレクトリに向け、実際の設定に触れないようにしてください。Windows では `Path.home()` は `HOME` ではなく `USERPROFILE` を読みます。
 
@@ -155,7 +155,7 @@ python -X utf8 tools/leak_scan.py               # 作業ツリー + 全履歴 + 
 | 入れる層 | 現在のインストーラーは L0 テキスト + L1 ブロック + L2 git フックを書きます（`docs/03` §4 参照）。層ごとに入った／入らなかったを報告します（例：対象が git リポジトリでなければ L2 なし）。L3/L4 は設計目標で、まだプローブしません。 |
 | コミットフック | 既定で入ります（`.git/hooks/` に書くだけで、ローカル・可逆）。ホストに依存せず、本当に「いや」と言える唯一の層です。 |
 
-コスト（2027-01-01 実測）。 注入ブロックはホストがセッションごとに 1 回読み込みます（毎ターンではありません）：中国語（`zh`）は 4,077 文字・約 2.8k tokens、英語（`en`）は 10,699 文字・約 2.6k tokens（Qwen2.5 BPE による代理計数）。このマシンでの実際の Claude Code 呼び出し（隔離設定・その既定モデル）では `zh` ブロックで +2,581 input tokens でした。コンパクトブロック（`--compact`、見出しのみ）は中国語 1,523 文字・約 1.0k tokens、英語 3,694 文字・約 0.9k tokens です。L2 フックはモデルの token を増やしません。クリーンなコミットでは 32 行のチェックリストを表示します（Windows Git Bash で約 2.2–2.4 KB、エージェントがコミット出力を読むなら約 600 tokens。著者環境 2,353 B、別のレビュー機 2,262 B、`AGENT_LESSONS_QUIET=1` では 137–215 B）。`AGENT_LESSONS_QUIET=1` で短い要約とブロックメッセージだけにできます。この README と `docs/` は自動では読み込まれません。
+コスト（2027-01-01 実測）。 注入ブロックはホストがセッションごとに 1 回読み込みます（毎ターンではありません）。新規インストールは既定で見出しだけのコンパクトブロックを書きます：中国語（`zh`）1,523 文字・約 1.0k tokens、英語（`en`）3,694 文字・約 0.9k tokens（Qwen2.5 BPE による代理計数）。完全ブロック（`--block-style full`）は基準行を追加し、中国語 4,077 文字・約 2.8k tokens、英語 10,699 文字・約 2.6k tokens です。このマシンでの実際の Claude Code 呼び出し（隔離設定・その既定モデル）では完全な `zh` ブロックで +2,581 input tokens でした。L2 フックはモデルの token を増やしません。既定は静かで（クリーンなコミットで 137–215 B）、`AGENT_LESSONS_QUIET=0` のときだけ 32 行のチェックリストを表示します（Windows Git Bash で約 2.2–2.4 KB、エージェントがコミット出力を読むなら約 600 tokens）。この README と `docs/` は自動では読み込まれません。
 
 根拠の範囲。 ガイドライン 01–19 は主に `docs/01` の失敗モード項目で裏づけられています。後半のガイドライン（20–32）はメカニズムからの導出で、根拠は `docs/02`・`tests/`・`selfcheck` の議論・反例・自己テストであり、`docs/01` に別の事故記録があるわけではありません。
 
@@ -228,7 +228,7 @@ python -X utf8 tools/leak_scan.py               # 作業ツリー + 全履歴 + 
 <details>
 <summary><b>フックにコミットを止められました、どうすれば？</b></summary>
 
-その行を直す、その行に `agent-lessons:allow` を付ける、`git commit --no-verify` を使う、または `AGENT_LESSONS_STRICT=0` を設定して警告だけにする、のいずれかです。行内の `agent-lessons:allow` が効くのはホームパス検査だけで、資格情報の形には決して効きません。`AGENT_LESSONS_QUIET=1` はチェックリストだけを抑えます（ブロックとエラーは表示されます）。フックがブロックするのは本当に検出できるもの（資格情報、絶対ホームパス、>5 MB のファイル、対応の取れないマーカー）だけで、残りのルールはチェックリストとして表示されます。
+その行を直す、その行に `agent-lessons:allow` を付ける、`git commit --no-verify` を使う、または `AGENT_LESSONS_STRICT=0` を設定して警告だけにする、のいずれかです。行内の `agent-lessons:allow` が効くのはホームパス検査だけで、資格情報の形には決して効きません。チェックリストは既定で非表示です（`AGENT_LESSONS_QUIET=0` で表示）。ブロックとエラーは常に表示されます。フックがブロックするのは本当に検出できるもの（資格情報、絶対ホームパス、>5 MB のファイル、対応の取れないマーカー）だけで、残りのルールはチェックリストとして表示されます。
 </details>
 
 <details>
@@ -260,7 +260,7 @@ python -X utf8 tools/leak_scan.py               # 作業ツリー + 全履歴 + 
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.7.2},
+  version = {1.8.0},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }

@@ -184,12 +184,19 @@ def main() -> int:
         print(f"  {'[OK]' if rc == 0 else '[!!]'} --no-verify 可绕过   rc={rc}")
         bad += 0 if rc == 0 else 1
 
-        # ⚠ 1.6.0：AGENT_LESSONS_QUIET=1 只压 32 行 checklist；拦截与留痕照旧，默认输出照旧。
+        # 1.8.0：默认 quiet（AGENT_LESSONS_QUIET 默认=1）；=0 才打印 32 条清单。
         repo = _fresh_repo(tmp)
         rc_def, out_def = _commit(repo, {"a.txt": "hello\n"})
-        ok_def = rc_def == 0 and "Before you push this out" in out_def and "== ok ==" in out_def
+        ok_def = (rc_def == 0 and "Before you push this out" not in out_def and "== ok ==" in out_def
+                  and "[quiet]" in out_def)
         bad += 0 if ok_def else 1
-        print(f"  {'[OK]' if ok_def else '[!!]'} 默认输出含 32 条清单   rc={rc_def}")
+        print(f"  {'[OK]' if ok_def else '[!!]'} 默认安静：干净提交无清单、仍打印 ok   rc={rc_def}")
+
+        repo = _fresh_repo(tmp)
+        rc_s, out_s = _commit(repo, {"a.txt": "hello\n"}, env={"AGENT_LESSONS_QUIET": "0"})
+        ok_s = rc_s == 0 and "Before you push this out" in out_s and "== ok ==" in out_s
+        bad += 0 if ok_s else 1
+        print(f"  {'[OK]' if ok_s else '[!!]'} QUIET=0 输出含 32 条清单   rc={rc_s}")
 
         repo = _fresh_repo(tmp)
         rc_q, out_q = _commit(repo, {"a.txt": "hello\n"}, env={"AGENT_LESSONS_QUIET": "1"})
@@ -197,6 +204,12 @@ def main() -> int:
                 and "== ok ==" in out_q and "[quiet]" in out_q)
         bad += 0 if ok_q else 1
         print(f"  {'[OK]' if ok_q else '[!!]'} QUIET=1 干净提交：无清单、仍打印 ok   rc={rc_q}")
+
+        repo = _fresh_repo(tmp)
+        rc_dq, out_dq = _commit(repo, {"a.txt": "token=sk-" + "abcdefghijklmnopqrstuvwx" + "\n"})
+        ok_dq = rc_dq != 0 and "BLOCKED" in out_dq and "Before you push this out" not in out_dq
+        bad += 0 if ok_dq else 1
+        print(f"  {'[OK]' if ok_dq else '[!!]'} 默认安静下坏样本仍被拦且打印 BLOCKED   rc={rc_dq}")
 
         repo = _fresh_repo(tmp)
         rc_qb, out_qb = _commit(repo, {"a.txt": "token=sk-" + "abcdefghijklmnopqrstuvwx" + "\n"},

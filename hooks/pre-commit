@@ -26,7 +26,7 @@
 #   * add `agent-lessons:allow` on the offending line  -- skip that line for the home-path check only;
 #                                                    NEVER honoured for credential-shaped strings
 #   * AGENT_LESSONS_STRICT=0                       -- print, never block
-#   * AGENT_LESSONS_QUIET=1                        -- skip the 32-line checklist (blocks/errors still print)
+#   * AGENT_LESSONS_QUIET=0                        -- show the 32-line checklist (default is 1: quiet; blocks/errors print)
 #   * AGENT_LESSONS_DEBUG=1                        -- print the matched credential line (default: path:line only)
 #
 # If git says `cannot spawn .git/hooks/pre-commit` the hook file is damaged or not executable:
@@ -37,6 +37,7 @@
 set -u
 
 STRICT="${AGENT_LESSONS_STRICT:-1}"
+QUIET="${AGENT_LESSONS_QUIET:-1}"
 ALLOW='agent-lessons:allow'
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 SIZE_LIMIT_KB="${AGENT_LESSONS_MAX_KB:-5120}"
@@ -179,7 +180,7 @@ if [ -f "$SELFCHECK" ]; then
 fi
 
 # ---------------------------------------------------------------- checklist
-if [ "${AGENT_LESSONS_QUIET:-0}" != "1" ]; then
+if [ "$QUIET" != "1" ]; then
 echo
 echo "  Before you push this out, the guidelines this repo is built on:"
 echo "  Machine-checked by this hook: 4 categories only (credentials, home paths, staged blob size, unmatched markers)."
@@ -221,7 +222,7 @@ for t in \
 done
 echo
 else
-  echo "  [quiet] guideline checklist suppressed (AGENT_LESSONS_QUIET=1); blocks and errors still print."
+  echo "  [quiet] guideline checklist suppressed (AGENT_LESSONS_QUIET defaults to 1; set =0 to show); blocks and errors still print."
 fi
 
 if [ "$problems" -gt 0 ]; then
