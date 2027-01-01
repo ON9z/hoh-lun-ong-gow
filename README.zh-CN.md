@@ -10,7 +10,9 @@
 # Agent 协作的失效模式与机制建设
 
 
-生命周期：活跃维护，带版本发布；当前 `v1.7.1`。名称说明：`hoh-lun-ong-gow` 是项目最初创建时的仓库名（slug）；项目本身叫 agent-lessons。
+生命周期：活跃维护，带版本发布；当前 `v1.7.2`。名称说明：`hoh-lun-ong-gow` 是项目最初创建时的仓库名（slug）；项目本身叫 agent-lessons。
+
+要求：Python 3.8+（只用标准库）与 git。
 
 同一作者的其他仓库（四个已冻结的研究发布和一个归档的遗留快照，各有自己的范围与主张）：见 https://github.com/ON9z?tab=repositories。
 
@@ -34,6 +36,8 @@
 | 防住它们 | `docs/02` + `install/`：32 条准则，加一个可装可卸的安装器，把准则放到 AI 每次都会读到的地方 |
 | 让它自己露出来 | `docs/03` + `hooks/`：提交钩子 / 哨兵 / 泄漏扫描，让「没做」和「做错了」都瞒不住 |
 
+证据说明：安装器与提交钩子有自测；agent 读了块之后是否表现更好尚未确立（单主机 3 任务 × 2 组 × 2 次，12 次通过 11 次；n=1）。见 FAQ。
+
 什么时候用得上：你在做 Agent，或者你已经和 AI 长期协作过，并且遇到过「它说『已经做完了』，结果不对」。
 什么时候用不上：你只用 AI 问一两个问题；或者你要的是模型跑分对比（这里没有，见下面的「局限」）。
 
@@ -53,7 +57,7 @@
 | [`hooks/pre-commit`](hooks/pre-commit) | 可移植的 L2 闸门：拦截凭据样式串、绝对家目录路径、>5 MB 大文件、不成对的块标记；打印准则清单 | 想要一道能说“不”的闸门 |
 | [`tools/`](tools/) | `leak_scan.py`（工作区 + 全历史 + 提交信息）与 `check_lang_backticks.py`（简繁代码 span 一致） | 想发布前自检 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | 钩子的喂靶测试：已知坏样本必须被拦，逃生口必须可用 | 改了钩子 |
-| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的变更记录，用自己的话讲清失效模式、背后的实测、如何被验证。当前 `v1.7.1`。 | 想看某条准则背后的证据 |
+| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的变更记录，用自己的话讲清失效模式、背后的实测、如何被验证。当前 `v1.7.2`。 | 想看某条准则背后的证据 |
 
 L0–L4 分层（`docs/03` 的设计分层）：L0 文本层（README/文档，靠模型或人自觉读）、L1 项目文件层（在 `AGENTS.md` / `CLAUDE.md` 之类文件里的标记块）、L2 提交钩子层（机器强制、能拦住提交）、L3 会话钩子层（注入提醒）、L4 外部调度层（CI 或计划任务告警）。安装器写 L0 + L1 + L2 并逐层报告；L3/L4 目前只是设计目标。
 
@@ -225,7 +229,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 <details>
 <summary><b>怎么撤销？</b></summary>
 
-`python -X utf8 install/core.py uninstall --agent <agent> --apply` 只删那个带标记的块和它装的钩子；你自己的文字会逐字节还原（LF、CRLF、无尾换行的文件都在 `tests/test_installer_roundtrip.py` 里覆盖）。不加 `--apply` 就是 dry-run。
+`python -X utf8 install/core.py uninstall --agent <agent> --scope project --target <project> --apply` 删除项目级块和钩子（参数用安装时的同一组 `--scope` / `--target`）；用户级默认块用 `uninstall --agent <agent> --apply` 即可。你自己的文字会逐字节还原（LF、CRLF、无尾换行的文件都在 `tests/test_installer_roundtrip.py` 里覆盖）。不加 `--apply` 就是 dry-run。
 </details>
 
 <details>
@@ -263,7 +267,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.7.1},
+  version = {1.7.2},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }

@@ -6,6 +6,24 @@ with the single source of truth being `install/core.py: VERSION`.
 
 ---
 
+## [1.7.2] — 2027-01-01
+
+Fixes from the 2027-01-01 read-only audit of the public repositories.
+
+### Fixed
+
+- **Hook now reads the staged blob, not the worktree (P0).** The large-file check uses `git cat-file -s ":$f"` and the marker check uses `git cat-file blob ":$f"`. Before, a file staged at 3,000 B and then truncated to 5 B in the worktree passed the size check; a staged file with an unmatched marker passed after the worktree copy was cleaned. Feed-target tests added for both cases.
+- **`install --only-hook` is rejected.** The flag is only for `uninstall`; passing it to `install` or `sync` now exits 2 with an explanation instead of silently writing the L1 block.
+- **Uninstall hints.** When the target file is missing, `uninstall` prints a hint to pass the same `--scope`/`--target` used at install time or run `status`; the FAQ command in all four READMEs now shows the project-scope form and explains the user-level default.
+- **Hook checklist labels its own scope.** Output now says the hook machine-checks 4 categories only and the 32 titles are manual reminders.
+- **ZIP snapshot selfcheck.** With no git repository, `selfcheck` [6] prints a skip line instead of reporting a missing tag.
+
+### Documentation
+
+- First screen now lists Requirements (Python 3.8+, stdlib only, git) and an Evidence note (mechanism self-tested; behavioural effect n=1, not established).
+
+---
+
 ## [1.7.1] — 2027-01-01
 
 Small follow-up to v1.7.0.

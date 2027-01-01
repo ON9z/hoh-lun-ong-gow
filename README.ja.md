@@ -10,7 +10,9 @@
 # エージェント協働における失敗モードとメカニズム構築
 
 
-ライフサイクル：アクティブ、バージョン付きリリースを継続。現在 `v1.7.1`。名前について：`hoh-lun-ong-gow` はプロジェクト作成当初のリポジトリ名（slug）で、プロジェクト名は agent-lessons です。
+ライフサイクル：アクティブ、バージョン付きリリースを継続。現在 `v1.7.2`。名前について：`hoh-lun-ong-gow` はプロジェクト作成当初のリポジトリ名（slug）で、プロジェクト名は agent-lessons です。
+
+必要条件：Python 3.8+（標準ライブラリのみ）と git。
 
 同著者による他のリポジトリ（凍結済みの研究リリース 4 件とアーカイブ済み旧スナップショット 1 件。それぞれ範囲と主張が独立しています）：https://github.com/ON9z?tab=repositories を参照。
 
@@ -32,6 +34,8 @@
 | 失敗を防ぐ | `docs/02` + `install/`：32 条のガイドラインと、きれいに導入・削除できるインストーラー。AI が毎セッション読む場所に置きます |
 | 失敗を表面化させる | `docs/03` + `hooks/`：コミットフック / センチネル / リークスキャン。「やっていない」と「間違ってやった」の両方を見えるようにします |
 
+根拠の注記：インストーラーとコミットフックは自己テスト済みです。ブロックを読んだ後にエージェントの挙動が良くなるかは未確立です（1 ホスト、3 タスク × 2 アーム × 2 回、12 回中 11 回合格、n=1）。FAQ を参照。
+
 役に立つとき：エージェントを作っている、または AI と長期に協働していて「終わったと言ったのに結果が違う」に遭ったとき。
 役に立たないとき：AI に 1〜2 個の質問をするだけのとき。またはモデルのベンチマーク比較が欲しいとき（ここにはありません。下の「制限」を参照）。
 
@@ -51,7 +55,7 @@
 | [`hooks/pre-commit`](hooks/pre-commit) | ポータブルな L2 ゲート：資格情報らしき文字列、絶対ホームパス、>5 MB の大きなファイル、対応の取れないブロックマーカーをブロックし、ガイドラインのチェックリストを表示します | 「いや」と言えるゲートが欲しい人 |
 | [`tools/`](tools/) | `leak_scan.py`（作業ツリー + 全履歴 + コミットメッセージ）と `check_lang_backticks.py`（簡体字と繁体字のコード span の一致） | 公開前に確認したい人 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | フックの餌テスト：既知の悪いサンプルは必ずブロックされ、エスケープハッチは必ず動く | フックを変更した人 |
-| [`CHANGELOG.md`](CHANGELOG.md) | バージョンごとの変更履歴、失敗モードを自分の言葉で、背後の計測と検証方法とともに記録。現在 `v1.7.1`。 | ガイドラインの根拠を知りたい人 |
+| [`CHANGELOG.md`](CHANGELOG.md) | バージョンごとの変更履歴、失敗モードを自分の言葉で、背後の計測と検証方法とともに記録。現在 `v1.7.2`。 | ガイドラインの根拠を知りたい人 |
 
 L0–L4 の層（`docs/03` の設計層）：L0 テキスト層（README/ドキュメント。モデルまたは人の良心に頼る）、L1 プロジェクトファイル層（`AGENTS.md` / `CLAUDE.md` などのマーク付きブロック）、L2 コミットフック層（機械的に強制しコミットを止められる）、L3 セッションフック層（リマインダーを注入）、L4 外部スケジュール層（CI や定期タスクで通知）。インストーラーは L0 + L1 + L2 を書き、層ごとに報告します。L3/L4 は現時点では設計目標です。
 
@@ -218,7 +222,7 @@ python -X utf8 tools/leak_scan.py               # 作業ツリー + 全履歴 + 
 <details>
 <summary><b>元に戻すには？</b></summary>
 
-`python -X utf8 install/core.py uninstall --agent <agent> --apply` はマーカー付きブロックと、それが入れたフックだけを削除します。あなた自身の文章はバイト単位で復元されます（LF・CRLF・末尾改行なしのファイルは `tests/test_installer_roundtrip.py` がカバー）。`--apply` を付けなければ dry-run です。
+`python -X utf8 install/core.py uninstall --agent <agent> --scope project --target <project> --apply` はプロジェクト単位のブロックとフックを削除します（インストール時と同じ `--scope` / `--target` を渡してください）。既定のユーザー単位ブロックなら `uninstall --agent <agent> --apply` で足ります。あなた自身の文章はバイト単位で復元されます（LF・CRLF・末尾改行なしのファイルは `tests/test_installer_roundtrip.py` がカバー）。`--apply` を付けなければ dry-run です。
 </details>
 
 <details>
@@ -256,7 +260,7 @@ python -X utf8 tools/leak_scan.py               # 作業ツリー + 全履歴 + 
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.7.1},
+  version = {1.7.2},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }

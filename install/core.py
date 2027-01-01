@@ -44,7 +44,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "1.7.1"
+VERSION = "1.7.2"
 #   1.5.3 → 1.5.4（2027-01-01）：修三处「量到的 ≠ 写下的」/ 半句判据 / 跨平台缺陷 ——
 #   (a) `_read/_write` 改为**逐字节**读写（不再经 `read_text/write_text` 做换行翻译）
 #       ⇒ Windows 上 LF 原文件不再被悄悄翻成 CRLF；POSIX 上 CRLF 原文件也不再被改成 LF
@@ -917,6 +917,10 @@ def _enc_err(tgt: Path) -> None:
 
 
 def cmd_install(a) -> int:
+    if getattr(a, "only_hook", False):
+        print("[!!] --only-hook 只用于 uninstall（只删 L2 钩子）。install 会同时写 L1 块与 L2 钩子；")
+        print("     若只想要钩子：先 install，再用 uninstall --no-git-hook --apply 删掉块。")
+        return 2
     se = scope_error(a.agent, getattr(a, "scope", None))
     if se:
         print(f"[!!] {se}")
@@ -1022,6 +1026,7 @@ def cmd_uninstall(a) -> int:
         return 2
     if not tgt.exists():
         print(f"目标不存在：{tgt}（无需卸载）")
+        print("提示：若当初用 --scope project / --target 安装，请带上同样的参数；可先跑 status 查看已安装位置。")
         return 0
     try:
         old, _enc = _read_enc(tgt)
@@ -1745,16 +1750,23 @@ def cmd_selfcheck(a) -> int:
     #     在那一小段窗口里"VERSION 有、tag 还没有"是**正确状态** ⇒ 做成红会天天假报警。
     #     ⇒ 按本仓对哨兵的一贯口径：**只报告，不阻断**（`bad` 不加）。
     try:
-        _tags = subprocess.run(["git", "tag", "-l", f"v{VERSION}"], cwd=str(ROOT),
-                               capture_output=True, text=True, timeout=15).stdout.split()
-        _all = subprocess.run(["git", "tag", "-l", "v*"], cwd=str(ROOT),
-                              capture_output=True, text=True, timeout=15).stdout.split()
-        if _tags:
-            print(f"    [OK] `v{VERSION}` 已有 tag（仓库共 {len(_all)} 个）")
+        _is_git = subprocess.run(["git", "rev-parse", "--git-dir"], cwd=str(ROOT),
+                                 capture_output=True, text=True, timeout=15)
+        if _is_git.returncode != 0:
+            print("    [--] 非 git 快照（例如 ZIP 解压），无法检查 git tag（跳过）")
+            _tags = None
         else:
-            print(f"    [!] **`v{VERSION}` 还没有 tag** —— 已存在的：{sorted(_all)}")
-            print(f"        升了 VERSION 就要打 tag，否则版本在仓库里不存在、Release 页也不会动：")
-            print(f"            git tag -a v{VERSION} -m \"v{VERSION} — <主题>\" && git push origin v{VERSION}")
+            _tags = subprocess.run(["git", "tag", "-l", f"v{VERSION}"], cwd=str(ROOT),
+                                   capture_output=True, text=True, timeout=15).stdout.split()
+        if _tags is not None:
+            _all = subprocess.run(["git", "tag", "-l", "v*"], cwd=str(ROOT),
+                                  capture_output=True, text=True, timeout=15).stdout.split()
+            if _tags:
+                print(f"    [OK] `v{VERSION}` 已有 tag（仓库共 {len(_all)} 个）")
+            else:
+                print(f"    [!] **`v{VERSION}` 还没有 tag** —— 已存在的：{sorted(_all)}")
+                print(f"        升了 VERSION 就要打 tag，否则版本在仓库里不存在、Release 页也不会动：")
+                print(f"            git tag -a v{VERSION} -m \"v{VERSION} — <主题>\" && git push origin v{VERSION}")
     except FileNotFoundError:
         print("    [--] 跳过（环境里没有 git）")      # 「不适用」—— 只有这一种才算跳过
     except Exception as _e:

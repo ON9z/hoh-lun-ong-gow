@@ -62,7 +62,7 @@
 安装器不假设宿主能力，而是探测，然后只装能装的，并把结果如实报出来。
 
 ```
-当前安装器（v1.7.1）实际探测 / 做的事：
+当前安装器（v1.7.2）实际探测 / 做的事：
   ① 宿主标识        显式指定：--agent claude|codex|gemini|cursor|copilot|generic，
       以及 --scope user|project（默认：claude/codex/gemini 为 user，
       cursor/copilot/generic 为 project）；环境变量：CLAUDE_CONFIG_DIR / CODEX_HOME

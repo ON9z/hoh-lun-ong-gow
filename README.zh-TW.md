@@ -10,7 +10,9 @@
 # Agent 協作的失效模式與機制建設
 
 
-生命週期：活躍維護，帶版本發布；目前 `v1.7.1`。名稱說明：`hoh-lun-ong-gow` 是專案最初建立時的倉庫名稱（slug）；專案本身叫 agent-lessons。
+生命週期：活躍維護，帶版本發布；目前 `v1.7.2`。名稱說明：`hoh-lun-ong-gow` 是專案最初建立時的倉庫名稱（slug）；專案本身叫 agent-lessons。
+
+要求：Python 3.8+（只用標準庫）與 git。
 
 同一作者的其他倉庫（四個已凍結的研究發布與一個封存的遺留快照，各有自己的範圍與主張）：見 https://github.com/ON9z?tab=repositories。
 
@@ -34,6 +36,8 @@
 | 防住它們 | `docs/02` + `install/`：32 條準則，加一個可裝可卸的安裝器，把準則放到 AI 每次都會讀到的地方 |
 | 讓它自己露出來 | `docs/03` + `hooks/`：提交鉤子 / 哨兵 / 洩漏掃描，讓「沒做」和「做錯了」都瞞不住 |
 
+證據說明：安裝器與提交鉤子有自測；agent 讀了區塊之後是否表現更好尚未確立（單主機 3 任務 × 2 組 × 2 次，12 次通過 11 次；n=1）。見 FAQ。
+
 什麼時候用得上：你在做 Agent，或者你已經和 AI 長期協作過，並且遇到過「它說『已經做完了』，結果不對」。
 什麼時候用不上：你只用 AI 問一兩個問題；或者你要的是模型跑分對比（這裡沒有，見下面的「限制」）。
 
@@ -53,7 +57,7 @@
 | [`hooks/pre-commit`](hooks/pre-commit) | 可移植的 L2 閘門：攔截憑證樣式字串、絕對家目錄路徑、>5 MB 大檔案、不成對的區塊標記；印出準則清單 | 想要一道能說「不」的閘門 |
 | [`tools/`](tools/) | `leak_scan.py`（工作區 + 全歷史 + 提交資訊）與 `check_lang_backticks.py`（簡繁程式碼 span 一致） | 想發布前自檢 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | 鉤子的餵靶測試：已知壞樣本必須被攔，逃生口必須可用 | 改了鉤子 |
-| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的變更記錄，用自己的話講清失效模式、背後的實測、如何被驗證。目前 `v1.7.1`。 | 想看某條準則背後的證據 |
+| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的變更記錄，用自己的話講清失效模式、背後的實測、如何被驗證。目前 `v1.7.2`。 | 想看某條準則背後的證據 |
 
 L0–L4 分層（`docs/03` 的設計分層）：L0 文字層（README/文件，靠模型或人自覺讀）、L1 專案檔案層（在 `AGENTS.md` / `CLAUDE.md` 之類檔案裡的標記塊）、L2 提交鉤子層（機器強制、能攔住提交）、L3 會話鉤子層（注入提醒）、L4 外部排程層（CI 或計畫任務告警）。安裝器寫 L0 + L1 + L2 並逐層報告；L3/L4 目前只是設計目標。
 
@@ -225,7 +229,7 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
 <details>
 <summary><b>怎麼撤銷？</b></summary>
 
-`python -X utf8 install/core.py uninstall --agent <agent> --apply` 只刪那個帶標記的區塊和它裝的鉤子；你自己的文字會逐位元組還原（LF、CRLF、無尾換行的檔案都在 `tests/test_installer_roundtrip.py` 裡覆蓋）。不加 `--apply` 就是 dry-run。
+`python -X utf8 install/core.py uninstall --agent <agent> --scope project --target <project> --apply` 刪除專案級區塊和鉤子（參數用安裝時的同一組 `--scope` / `--target`）；用戶級預設區塊用 `uninstall --agent <agent> --apply` 即可。你自己的文字會逐位元組還原（LF、CRLF、無尾換行的檔案都在 `tests/test_installer_roundtrip.py` 裡覆蓋）。不加 `--apply` 就是 dry-run。
 </details>
 
 <details>
@@ -263,7 +267,7 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.7.1},
+  version = {1.7.2},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }

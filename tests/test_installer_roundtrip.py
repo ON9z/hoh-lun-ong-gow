@@ -422,6 +422,14 @@ def main() -> int:
         if not ok:
             print("       ", ok_i, ok_h, ok_b)
 
+        # 19b) 1.7.2：install --only-hook 必须报错退出（rc=2），不得静默写块
+        env_oh = {"CLAUDE_CONFIG_DIR": str(d / "cfg_oh"), "CODEX_HOME": str(d / "codex_oh")}
+        r = run(["install", "--agent", "claude", "--no-git-hook", "--only-hook", "--apply"], env_oh, d)
+        toh = d / "cfg_oh" / "CLAUDE.md"
+        ok = r.returncode == 2 and not toh.exists()
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} install --only-hook ⇒ 报错 rc=2 且不写块   rc={r.returncode}")
+
         # 20) 1.7.0：英文块使用 Criterion: 标签（不再混中文「判据：」）
         env_e = {"CLAUDE_CONFIG_DIR": str(d / "cfg_e"), "CODEX_HOME": str(d / "codex_e")}
         r = run(["install", "--agent", "claude", "--no-git-hook", "--lang", "en", "--apply"], env_e, d)

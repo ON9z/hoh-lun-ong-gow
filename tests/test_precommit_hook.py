@@ -205,6 +205,27 @@ def main() -> int:
         bad += 0 if ok_qb else 1
         print(f"  {'[OK]' if ok_qb else '[!!]'} QUIET=1 坏样本：仍被拦且打印 BLOCKED   rc={rc_qb}")
 
+        # ⚠ 1.7.2（P0）：大小与标记检查必须读**暂存 blob**，不是工作区文件
+        repo = _fresh_repo(tmp)
+        bp = repo / "big.bin"
+        bp.write_bytes(b"x" * 3000)
+        _git(repo, "add", "big.bin")
+        bp.write_bytes(b"xxxxx")   # worktree truncated after staging; index blob is still 3000 B
+        r = _git(repo, "commit", "-m", "t", env={"AGENT_LESSONS_MAX_KB": "1"})
+        ok = r.returncode != 0
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} 暂存 3000 B、工作区截成 5 B ⇒ 仍拦（读暂存 blob）   rc={r.returncode}")
+
+        repo = _fresh_repo(tmp)
+        mp = repo / "bad.md"
+        mp.write_text("# t\n<!-- agent-lessons:BEGIN v1.0.0 -->\nx\n", encoding="utf-8")
+        _git(repo, "add", "bad.md")
+        mp.write_text("# clean\n", encoding="utf-8")  # worktree cleaned; index still has unmatched BEGIN
+        r = _git(repo, "commit", "-m", "t")
+        ok = r.returncode != 0
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} 暂存含未闭合标记、工作区改干净 ⇒ 仍拦（读暂存 blob）   rc={r.returncode}")
+
         # ⚠ 1.6.1（N-2）：凭据默认只打印 文件:行号，不回显秘密；AGENT_LESSONS_DEBUG=1 才显示原文
         secret_val = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
         repo = _fresh_repo(tmp)

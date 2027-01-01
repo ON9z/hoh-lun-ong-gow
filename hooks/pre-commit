@@ -104,10 +104,12 @@ if [ "${hits:-0}" -gt 0 ]; then
 fi
 
 # ---------------------------------------------------------------- 3. big files
+# 1.7.2 (P0): read the STAGED blob size (`git cat-file -s ":$f"`), not the worktree file.
+# A file staged at 2000 B and then truncated to 5 B in the worktree used to pass this check.
 big=$(staged_files | while IFS= read -r f; do
-        [ -f "$f" ] || continue
-        kb=$(( $(wc -c < "$f" 2>/dev/null || echo 0) / 1024 ))
-        [ "$kb" -gt "$SIZE_LIMIT_KB" ] && printf '      %s  (%s KB)\n' "$f" "$kb"
+        bytes=$(git cat-file -s ":$f" 2>/dev/null || echo 0)
+        kb=$(( bytes / 1024 ))
+        [ "$kb" -gt "$SIZE_LIMIT_KB" ] && printf '      %s  (%s KB, staged)\n' "$f" "$kb"
       done)
 if [ -n "$big" ]; then
   echo "  files larger than ${SIZE_LIMIT_KB} KB:"; printf '%s\n' "$big"
@@ -120,12 +122,12 @@ bad=""
 # ⚠ 1.5.4：`for f in $(staged_files)` 会按空格拆文件名 —— 名为 "a b.md" 的未闭合标记
 #   文件被拆成 "a" 与 "b.md"，两个都不存在 ⇒ 整条检查**静默跳过**（实测：带空格文件名
 #   的未配对标记提交未被拦下，而无空格同内容被拦）。改用 `while IFS= read -r f`。
+# 1.7.2 (P0): count markers in the STAGED blob (`git cat-file blob ":$f"`), not the worktree file.
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   case "$f" in *.md|*.txt|*.mdc) ;; *) continue ;; esac
-  [ -f "$f" ] || continue
-  b=$(grep -c 'agent-lessons:BEGIN' "$f" 2>/dev/null) || b=0
-  e=$(grep -c 'agent-lessons:END' "$f" 2>/dev/null) || e=0
+  b=$(git cat-file blob ":$f" 2>/dev/null | grep -c 'agent-lessons:BEGIN') || b=0
+  e=$(git cat-file blob ":$f" 2>/dev/null | grep -c 'agent-lessons:END') || e=0
   [ "$b" != "$e" ] && bad="$bad      $f  (BEGIN=$b END=$e)\n"
 done <<EOF
 $(staged_files)
@@ -180,6 +182,8 @@ fi
 if [ "${AGENT_LESSONS_QUIET:-0}" != "1" ]; then
 echo
 echo "  Before you push this out, the guidelines this repo is built on:"
+echo "  Machine-checked by this hook: 4 categories only (credentials, home paths, staged blob size, unmatched markers)."
+echo "  The 32 titles below are manual reminders, not 32 verified checks."
 for t in \
   "01 measure before changing (which part is the cause?)" \
   "02 recompute anything you transmit" \

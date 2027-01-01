@@ -1,0 +1,12 @@
+agent-lessons v1.7.2 — 2027-01-01
+=================================
+
+Fixes from the read-only audit.
+
+- Hook big-file and marker checks now read the staged blob (git cat-file -s/blob ":$f"),
+  not the worktree file; feed-target tests for worktree != index added.
+- install/sync reject --only-hook (exit 2); uninstall prints a --scope/--target hint and the
+  README FAQ commands are corrected for project-scope installs.
+- Hook output states that only 4 categories are machine-checked; the 32 titles are manual.
+- selfcheck [6] skips the git-tag check in a ZIP snapshot without .git.
+- README first screen adds Requirements and an Evidence note.

@@ -10,7 +10,9 @@ English | [中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本�
 # Failure modes and mechanism-building in agent collaboration
 
 
-Lifecycle: active, versioned releases; current `v1.7.1`. Name: `hoh-lun-ong-gow` is the repository slug chosen when the project was first created; the project is called agent-lessons.
+Lifecycle: active, versioned releases; current `v1.7.2`. Name: `hoh-lun-ong-gow` is the repository slug chosen when the project was first created; the project is called agent-lessons.
+
+Requirements: Python 3.8+ (standard library only) and git.
 
 Other repositories by the same author (four frozen research releases and an archived legacy snapshot, each with its own scope and claims): see https://github.com/ON9z?tab=repositories.
 
@@ -35,6 +37,8 @@ Three things it can do for you:
 | Prevent them | `docs/02` + `install/`: 32 guidelines plus an installer that can be installed and removed cleanly, putting them where the AI reads them every session |
 | Make them surface | `docs/03` + `hooks/`: a commit hook / sentinels / a leak scan, so that "did not do it" and "did it wrong" both become visible |
 
+Evidence note: the installer and the commit hook are self-tested; whether an agent behaves better after reading the block is not established (one host, 3 tasks x 2 arms x 2 runs, 11/12 passed; n=1). See the FAQ.
+
 When this is useful: you are building an agent, or you have worked with an AI over a long horizon
 and hit "it said it was done, and the result was wrong".
 When it is not: you only ask an AI one or two questions; or what you want is a model benchmark
@@ -57,7 +61,7 @@ example has been abstracted.
 | [`hooks/pre-commit`](hooks/pre-commit) | The portable L2 gate: blocks credential-shaped strings, absolute home paths, >5 MB blobs and unmatched block markers; prints the guideline checklist | want a gate that can say no |
 | [`tools/`](tools/) | `leak_scan.py` (working tree + full history + commit messages) and `check_lang_backticks.py` (CN↔TW code-span parity) | want to check before publishing |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | Feed-target tests for the hook: known-bad samples must be blocked; the escape hatches must work | changed the hook |
-| [`CHANGELOG.md`](CHANGELOG.md) | What changed, version by version, the failure mode in its own words, the measurement behind it, how it was verified. Current: `v1.7.1`. | want the evidence behind a guideline |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed, version by version, the failure mode in its own words, the measurement behind it, how it was verified. Current: `v1.7.2`. | want the evidence behind a guideline |
 
 Layers L0–L4 (design layers from `docs/03`): L0 text (README/docs the agent may read), L1 project-file block (a marked block in e.g. `AGENTS.md` / `CLAUDE.md`), L2 commit hook (machine-enforced gate that can block a commit), L3 session hook (injects a reminder), L4 external scheduling (CI or scheduled task that alerts). The installer writes L0 + L1 + L2 and reports each layer; L3/L4 are design targets.
 
@@ -258,7 +262,7 @@ No. There is no network access, no telemetry and no API key. The installer edits
 <details>
 <summary><b>How do I undo it?</b></summary>
 
-`python -X utf8 install/core.py uninstall --agent <agent> --apply` removes only the marked block and the hook it installed; your own text is restored byte for byte (LF, CRLF and no-trailing-newline files are covered by `tests/test_installer_roundtrip.py`). Omit `--apply` for a dry run.
+`python -X utf8 install/core.py uninstall --agent <agent> --scope project --target <project> --apply` removes a project-level block and the hook (pass the same `--scope` / `--target` you installed with); for the default user-level block, `uninstall --agent <agent> --apply` is enough. Your own text is restored byte for byte (LF, CRLF and no-trailing-newline files are covered by `tests/test_installer_roundtrip.py`). Omit `--apply` for a dry run.
 </details>
 
 <details>
@@ -296,7 +300,7 @@ If you use these guidelines, the installer or the commit hook, please cite:
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.7.1},
+  version = {1.7.2},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }
