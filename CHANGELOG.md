@@ -6,6 +6,17 @@ with the single source of truth being `install/core.py: VERSION`.
 
 ---
 
+## Release backfill and repository notes
+
+- 2027-01-01 (UTC+8): the GitHub Release notes for the older tags `v1.3.7` and `v1.4.0`, and for
+  `v1.5.1`–`v1.5.3`, were published after the fact. Their GitHub `published_at` timestamps are
+  later than the version dates, so the Releases sidebar is not in version order; the version
+  number is authoritative.
+- This repository's slug, `hoh-lun-ong-gow`, is the name it was created with; the project is
+  called **agent-lessons**.
+
+---
+
 ## [1.5.4] — 2027-01-01
 
 **Theme: three promises of the machinery were only as true as the bytes on disk.**

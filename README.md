@@ -11,6 +11,12 @@
 # Failure modes and mechanism-building in agent collaboration
 
 
+**Lifecycle:** active — versioned releases; current `v1.5.4`. **Name:** `hoh-lun-ong-gow` is the repository slug chosen when the project was first created; the project is called **agent-lessons**.
+
+**Other repositories by the same author** (four frozen research releases and an archived legacy snapshot, each with its own scope and claims): see https://github.com/ON9z?tab=repositories.
+
+**Release history note:** notes for several earlier versions (including the two earliest tagged releases) were published retroactively on 2027-01-01 (UTC+8); their GitHub `published_at` timestamps are later than the versions' dates, so the Releases sidebar order is not strictly monotonic. The authoritative order is the version number itself.
+
 **In plain terms**: if you let an AI work for a long time -- not one question and one answer, but
 dozens or hundreds of turns, where it edits files, runs commands and leaves side effects behind --
 you will hit problems that **simply do not show up in single-turn evaluation**:
@@ -53,6 +59,10 @@ example has been abstracted.
 | [`tools/`](tools/) | `leak_scan.py` (working tree + full history + commit messages) and `check_lang_backticks.py` (CN↔TW code-span parity) | want to check before publishing |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | Feed-target tests for the hook: known-bad samples must be blocked; the escape hatches must work | changed the hook |
 | [`CHANGELOG.md`](CHANGELOG.md) | **What changed, version by version** — the failure mode in its own words, the measurement behind it, how it was verified. Current: `v1.5.4`. | want the evidence behind a guideline |
+
+**Layers L0–L4** (design layers from `docs/03`): L0 text (README/docs the agent may read), L1 project-file block (a marked block in e.g. `AGENTS.md` / `CLAUDE.md`), L2 commit hook (machine-enforced gate that can block a commit), L3 session hook (injects a reminder), L4 external scheduling (CI or scheduled task that alerts). The installer writes L0 + L1 + L2 and reports each layer; L3/L4 are design targets.
+
+**Feed-target test (喂靶测试):** run a check against a constructed known-bad sample and confirm it really turns red (and that it would also turn red if the guard were absent); a check never observed to fail is not yet evidence. See `tests/test_precommit_hook.py` and `docs/02`.
 
 ---
 
@@ -167,7 +177,7 @@ only by the installer, and **nothing here goes online**.
 - ⛔ **Not dependent on any particular vendor or model** — these observations come from
   long-term collaboration, and **they still apply if you change model or change agent**;
 - ⛔ **No API key, no paid service, no network access**;
-- ⛔ **Not dependent on skill packages such as superpowers** — the mechanisms here are **plain
+- ⛔ **Not dependent on skill packages such as superpowers** (a third-party skill pack for AI coding agents; not required here) — the mechanisms here are **plain
   text plus a git hook**, usable by any agent that can read a file at the project root (plain
   API calls have a corresponding layer too — see the capability matrix in `docs/03`);
 - ⛔ **You are not required to hand your workflow over to it** — uninstalling is one command,
@@ -288,6 +298,12 @@ See [`LICENSE`](LICENSE).
 # Agent 协作的失效模式与机制建设
 
 
+**生命周期：** 活跃维护 —— 带版本发布；当前 `v1.5.4`。**名称说明：** `hoh-lun-ong-gow` 是项目最初创建时的仓库名（slug）；项目本身叫 **agent-lessons**。
+
+**同一作者的其他仓库**（四个已冻结的研究发布和一个归档的遗留快照，各有自己的范围与主张）：见 https://github.com/ON9z?tab=repositories。
+
+**发布历史说明：** 若干较早版本（包括最早的两个带 tag 的发布）的说明是在 2027-01-01（UTC+8）补发的；它们在 GitHub 上的 `published_at` 时间戳晚于版本日期，所以 Releases 侧栏的顺序并非严格单调，权威顺序请以版本号为准。
+
 **简单来说**：如果你让 AI 长时间干活 —— 不是一问一答，而是几十上百轮，它会改文件、跑命令、留下副作用 ——
 你会碰到一些**单轮评测里根本不会出现**的毛病：
 
@@ -326,6 +342,10 @@ See [`LICENSE`](LICENSE).
 | [`tools/`](tools/) | `leak_scan.py`（工作区 + 全历史 + 提交信息）与 `check_lang_backticks.py`（简繁代码 span 一致） | 想发布前自检 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | 钩子的喂靶测试：已知坏样本必须被拦，逃生口必须可用 | 改了钩子 |
 | [`CHANGELOG.md`](CHANGELOG.md) | **逐版本的变更记录** —— 用自己的话讲清失效模式、背后的实测、如何被验证。当前 `v1.5.4`。 | 想看某条准则背后的证据 |
+
+**L0–L4 分层**（`docs/03` 的设计分层）：L0 文本层（README/文档，靠模型或人自觉读）、L1 项目文件层（在 `AGENTS.md` / `CLAUDE.md` 之类文件里的标记块）、L2 提交钩子层（机器强制、能拦住提交）、L3 会话钩子层（注入提醒）、L4 外部调度层（CI 或计划任务告警）。安装器写 L0 + L1 + L2 并逐层报告；L3/L4 目前只是设计目标。
+
+**喂靶测试（feed-target test）：** 拿一个构造好的已知坏样本喂给检查，确认它真的会红（并且把守卫拿掉时检查也会红）；一个从没被看到失败过的检查，还不能算证据。见 `tests/test_precommit_hook.py` 与 `docs/02`。
 
 ---
 
@@ -426,7 +446,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 
 - ⛔ **不依赖任何特定厂商或模型** —— 这些观察来自长期协作，**换模型/换 Agent 依然适用**；
 - ⛔ **不需要 API key、不需要付费服务、不需要联网**；
-- ⛔ **不依赖 superpowers 之类的技能包** —— 本仓库的机制是**纯文本 + git 钩子**，
+- ⛔ **不依赖 superpowers 之类的技能包**（第三方 AI 编程代理技能包，本项目不需要） —— 本仓库的机制是**纯文本 + git 钩子**，
   任何能读项目根文件的 Agent 都用得上（纯 API 调用也有对应层，见 `docs/03` 的能力矩阵）；
 - ⛔ **不要求你把工作流交给它** —— 卸载一条命令，原文精确还原（`selfcheck` 里有幂等与还原用例）。
 
@@ -531,6 +551,12 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 # Agent 協作的失效模式與機制建設
 
 
+**生命週期：** 活躍維護 —— 帶版本發布；目前 `v1.5.4`。**名稱說明：** `hoh-lun-ong-gow` 是專案最初建立時的倉庫名稱（slug）；專案本身叫 **agent-lessons**。
+
+**同一作者的其他倉庫**（四個已凍結的研究發布與一個封存的遺留快照，各有自己的範圍與主張）：見 https://github.com/ON9z?tab=repositories。
+
+**發布歷史說明：** 若干較早版本（包括最早的兩個帶 tag 的發布）的說明是在 2027-01-01（UTC+8）補發的；它們在 GitHub 上的 `published_at` 時間戳晚於版本日期，所以 Releases 側欄的順序並非嚴格單調，權威順序請以版本號為準。
+
 **簡單來說**：如果你讓 AI 長時間幹活 —— 不是一問一答，而是幾十上百輪，它會改檔案、跑指令、留下副作用 ——
 你會碰到一些**單輪評測裡根本不會出現**的毛病：
 
@@ -569,6 +595,10 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 | [`tools/`](tools/) | `leak_scan.py`（工作區 + 全歷史 + 提交資訊）與 `check_lang_backticks.py`（簡繁程式碼 span 一致） | 想發布前自檢 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | 鉤子的餵靶測試：已知壞樣本必須被攔，逃生口必須可用 | 改了鉤子 |
 | [`CHANGELOG.md`](CHANGELOG.md) | **逐版本的變更記錄** —— 用自己的話講清失效模式、背後的實測、如何被驗證。目前 `v1.5.4`。 | 想看某條準則背後的證據 |
+
+**L0–L4 分層**（`docs/03` 的設計分層）：L0 文字層（README/文件，靠模型或人自覺讀）、L1 專案檔案層（在 `AGENTS.md` / `CLAUDE.md` 之類檔案裡的標記塊）、L2 提交鉤子層（機器強制、能攔住提交）、L3 會話鉤子層（注入提醒）、L4 外部排程層（CI 或計畫任務告警）。安裝器寫 L0 + L1 + L2 並逐層報告；L3/L4 目前只是設計目標。
+
+**餵靶測試（feed-target test）：** 拿一個構造好的已知壞樣本餵給檢查，確認它真的會紅（並且把守衛拿掉時檢查也會紅）；一個從沒被看到失敗過的檢查，還不能算證據。見 `tests/test_precommit_hook.py` 與 `docs/02`。
 
 ---
 
@@ -669,7 +699,7 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
 
 - ⛔ **不依賴任何特定廠商或模型** —— 這些觀察來自長期協作，**換模型/換 Agent 依然適用**；
 - ⛔ **不需要 API key、不需要付費服務、不需要連網**；
-- ⛔ **不依賴 superpowers 之類的技能套件** —— 本倉庫的機制是**純文字 + git 鉤子**，
+- ⛔ **不依賴 superpowers 之類的技能套件**（第三方 AI 程式設計代理技能套件，本專案不需要） —— 本倉庫的機制是**純文字 + git 鉤子**，
   任何能讀專案根目錄檔案的 Agent 都用得上（純 API 呼叫也有對應層，見 `docs/03` 的能力矩陣）；
 - ⛔ **不要求你把工作流程交給它** —— 解除安裝一行指令，原文精確還原（`selfcheck` 裡有冪等與還原測試案例）。
 
@@ -774,6 +804,12 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
 <a id="ja"></a>
 # エージェント協働における失敗モードとメカニズム構築
 
+
+**ライフサイクル：** アクティブ —— バージョン付きリリースを継続。現在 `v1.5.4`。**名前について：** `hoh-lun-ong-gow` はプロジェクト作成当初のリポジトリ名（slug）で、プロジェクト名は **agent-lessons** です。
+
+**同著者による他のリポジトリ**（凍結済みの研究リリース 4 件とアーカイブ済み旧スナップショット 1 件。それぞれ範囲と主張が独立しています）：https://github.com/ON9z?tab=repositories を参照。
+
+**リリース履歴の注記：** いくつかの過去バージョン（最初の 2 つのタグ付きリリースを含む）のノートは 2027-01-01（UTC+8）に遡って公開しました。GitHub 上の `published_at` タイムスタンプはバージョンの日付より後になるため、Releases サイドバーの並びは厳密な単調順ではありません。正式な順序はバージョン番号に従ってください。
 **agent-lessons** — 長期的な AI エージェント協働のための、32 条のエンジニアリングガイドライン、ポータブルなインストーラー、git コミットフック。
 
 **やさしく言うと**：AI に長く仕事をさせるとき —— 一問一答ではなく、何十回・何百回とターンを重ね、ファイルを編集し、コマンドを実行し、副作用を残すとき —— **単発の評価ではまったく現れない問題**にぶつかります：
@@ -813,6 +849,10 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
 | [`tools/`](tools/) | `leak_scan.py`（作業ツリー + 全履歴 + コミットメッセージ）と `check_lang_backticks.py`（簡体字と繁体字のコード span の一致） | 公開前に確認したい人 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | フックの餌テスト：既知の悪いサンプルは必ずブロックされ、エスケープハッチは必ず動く | フックを変更した人 |
 | [`CHANGELOG.md`](CHANGELOG.md) | **バージョンごとの変更履歴** —— 失敗モードを自分の言葉で、背後の計測と検証方法とともに記録。現在 `v1.5.4`。 | ガイドラインの根拠を知りたい人 |
+
+**L0–L4 の層**（`docs/03` の設計層）：L0 テキスト層（README/ドキュメント。モデルまたは人の良心に頼る）、L1 プロジェクトファイル層（`AGENTS.md` / `CLAUDE.md` などのマーク付きブロック）、L2 コミットフック層（機械的に強制しコミットを止められる）、L3 セッションフック層（リマインダーを注入）、L4 外部スケジュール層（CI や定期タスクで通知）。インストーラーは L0 + L1 + L2 を書き、層ごとに報告します。L3/L4 は現時点では設計目標です。
+
+**フィードターゲットテスト（喂靶测试）：** 既知の悪いサンプルを検査に与え、本当に赤くなること（ガードを外せば赤くなること）を確かめるテストです。一度も失敗を観測していないチェックは、まだ証拠になりません。`tests/test_precommit_hook.py` と `docs/02` を参照。
 
 ---
 
@@ -912,7 +952,7 @@ python -X utf8 tools/leak_scan.py               # 作業ツリー + 全履歴 + 
 
 - ⛔ **特定のベンダーやモデルに依存しない** —— これらの観察は長期協働から来ており、**モデルやエージェントを替えても当てはまります**；
 - ⛔ **API キー不要、有料サービス不要、ネットワーク不要**；
-- ⛔ **superpowers などのスキルパッケージに依存しない** —— ここでのメカニズムは**プレーンテキスト + git フック**。プロジェクトのルートのファイルを読めるエージェントなら何でも使えます（素の API 呼び出し向けの層もあります —— `docs/03` の能力マトリクス参照）；
+- ⛔ **superpowers などのスキルパッケージに依存しない**（AI コーディングエージェント向けの第三者製スキルパック。ここでは不要） —— ここでのメカニズムは**プレーンテキスト + git フック**。プロジェクトのルートのファイルを読めるエージェントなら何でも使えます（素の API 呼び出し向けの層もあります —— `docs/03` の能力マトリクス参照）；
 - ⛔ **ワークフローを明け渡す必要はありません** —— アンインストールは 1 コマンド、元の文章は正確に復元されます（`selfcheck` に冪等性と復元のケースあり）。
 
 ## フィードバック
