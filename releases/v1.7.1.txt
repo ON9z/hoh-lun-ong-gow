@@ -1,0 +1,8 @@
+agent-lessons v1.7.1 — 2027-01-01
+=================================
+
+Small follow-up to v1.7.0.
+
+- docs/02 (zh): removed a stray leading comma.
+- README.zh-CN.md / README.zh-TW.md / README.ja.md: spacing after full-width question marks fixed.
+- README versions and CITATION.cff set to 1.7.1.

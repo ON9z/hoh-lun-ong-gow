@@ -10,7 +10,7 @@
 # Agent 協作的失效模式與機制建設
 
 
-生命週期：活躍維護，帶版本發布；目前 `v1.7.0`。名稱說明：`hoh-lun-ong-gow` 是專案最初建立時的倉庫名稱（slug）；專案本身叫 agent-lessons。
+生命週期：活躍維護，帶版本發布；目前 `v1.7.1`。名稱說明：`hoh-lun-ong-gow` 是專案最初建立時的倉庫名稱（slug）；專案本身叫 agent-lessons。
 
 同一作者的其他倉庫（四個已凍結的研究發布與一個封存的遺留快照，各有自己的範圍與主張）：見 https://github.com/ON9z?tab=repositories。
 
@@ -53,7 +53,7 @@
 | [`hooks/pre-commit`](hooks/pre-commit) | 可移植的 L2 閘門：攔截憑證樣式字串、絕對家目錄路徑、>5 MB 大檔案、不成對的區塊標記；印出準則清單 | 想要一道能說「不」的閘門 |
 | [`tools/`](tools/) | `leak_scan.py`（工作區 + 全歷史 + 提交資訊）與 `check_lang_backticks.py`（簡繁程式碼 span 一致） | 想發布前自檢 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | 鉤子的餵靶測試：已知壞樣本必須被攔，逃生口必須可用 | 改了鉤子 |
-| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的變更記錄，用自己的話講清失效模式、背後的實測、如何被驗證。目前 `v1.7.0`。 | 想看某條準則背後的證據 |
+| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的變更記錄，用自己的話講清失效模式、背後的實測、如何被驗證。目前 `v1.7.1`。 | 想看某條準則背後的證據 |
 
 L0–L4 分層（`docs/03` 的設計分層）：L0 文字層（README/文件，靠模型或人自覺讀）、L1 專案檔案層（在 `AGENTS.md` / `CLAUDE.md` 之類檔案裡的標記塊）、L2 提交鉤子層（機器強制、能攔住提交）、L3 會話鉤子層（注入提醒）、L4 外部排程層（CI 或計畫任務告警）。安裝器寫 L0 + L1 + L2 並逐層報告；L3/L4 目前只是設計目標。
 
@@ -121,7 +121,7 @@ powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent cla
 ```
 `--agent` 支援 `claude` / `codex` / `gemini` / `cursor` / `copilot` / `generic`。`--lang` 選擇注入區塊的語言：`zh`（首次安裝預設）或 `en`；不給則沿用區塊裡已記錄的語言（`--teams` 同理）。`--scope user`（`claude` / `codex` / `gemini` 的預設）寫用戶級檔案；`--scope project` 寫 `--target` 下的專案檔案。`--target <dir>` 同時決定 L2 提交鉤子裝到哪裡：請傳你自己的專案目錄，否則在本克隆倉庫裡執行會把鉤子裝進本倉庫（目標為本倉庫時安裝器會印出警告）。`--non-interactive` 供腳本與 CI 跳過首次安裝提問。`--compact`（或 `--block-style compact`）寫只列標題的精簡區塊；`--block-style full` 切回完整區塊。卸載時 `--only-hook` 只刪 L2 鉤子，`--no-git-hook` 只刪區塊。
 
-下載的是 ZIP 而不是 clone？ 解壓後同樣執行這些指令（`sh install/install.sh ...`、`install.cmd` 或 `install.ps1`）。L1 區塊照常安裝。ZIP 裡沒有 `.git`，所以 L2 鉤子會跳過（安裝器會明說）；要在本倉庫裡用 L2 就改用 `git clone`，或者用 `--target` 指向你自己的 git 專案。自動化環境請把 `CLAUDE_CONFIG_DIR` / `CODEX_HOME` 指到臨時目錄，避免測試動到真實設定；Windows 上 `Path.home()` 讀的是 `USERPROFILE`，不是 `HOME`。
+下載的是 ZIP 而不是 clone？解壓後同樣執行這些指令（`sh install/install.sh ...`、`install.cmd` 或 `install.ps1`）。L1 區塊照常安裝。ZIP 裡沒有 `.git`，所以 L2 鉤子會跳過（安裝器會明說）；要在本倉庫裡用 L2 就改用 `git clone`，或者用 `--target` 指向你自己的 git 專案。自動化環境請把 `CLAUDE_CONFIG_DIR` / `CODEX_HOME` 指到臨時目錄，避免測試動到真實設定；Windows 上 `Path.home()` 讀的是 `USERPROFILE`，不是 `HOME`。
 
 ### `--agent` 會改哪些檔案
 
@@ -263,7 +263,7 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.7.0},
+  version = {1.7.1},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }

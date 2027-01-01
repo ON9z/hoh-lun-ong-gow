@@ -6,6 +6,15 @@ with the single source of truth being `install/core.py: VERSION`.
 
 ---
 
+## [1.7.1] — 2027-01-01
+
+Small follow-up to v1.7.0.
+
+- Fixed a stray leading comma in docs/02 (zh) and spacing after full-width question marks in the Chinese/Japanese README files.
+- Versions in the four README files and CITATION.cff set to 1.7.1.
+
+---
+
 ## [1.7.0] — 2027-01-01
 
 Feature release: compact block, English criterion label, guideline index, split README files, hook-only uninstall, and a plain-language pass over the rule corpus.

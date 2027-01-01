@@ -10,7 +10,7 @@
 # エージェント協働における失敗モードとメカニズム構築
 
 
-ライフサイクル：アクティブ、バージョン付きリリースを継続。現在 `v1.7.0`。名前について：`hoh-lun-ong-gow` はプロジェクト作成当初のリポジトリ名（slug）で、プロジェクト名は agent-lessons です。
+ライフサイクル：アクティブ、バージョン付きリリースを継続。現在 `v1.7.1`。名前について：`hoh-lun-ong-gow` はプロジェクト作成当初のリポジトリ名（slug）で、プロジェクト名は agent-lessons です。
 
 同著者による他のリポジトリ（凍結済みの研究リリース 4 件とアーカイブ済み旧スナップショット 1 件。それぞれ範囲と主張が独立しています）：https://github.com/ON9z?tab=repositories を参照。
 
@@ -51,7 +51,7 @@
 | [`hooks/pre-commit`](hooks/pre-commit) | ポータブルな L2 ゲート：資格情報らしき文字列、絶対ホームパス、>5 MB の大きなファイル、対応の取れないブロックマーカーをブロックし、ガイドラインのチェックリストを表示します | 「いや」と言えるゲートが欲しい人 |
 | [`tools/`](tools/) | `leak_scan.py`（作業ツリー + 全履歴 + コミットメッセージ）と `check_lang_backticks.py`（簡体字と繁体字のコード span の一致） | 公開前に確認したい人 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | フックの餌テスト：既知の悪いサンプルは必ずブロックされ、エスケープハッチは必ず動く | フックを変更した人 |
-| [`CHANGELOG.md`](CHANGELOG.md) | バージョンごとの変更履歴、失敗モードを自分の言葉で、背後の計測と検証方法とともに記録。現在 `v1.7.0`。 | ガイドラインの根拠を知りたい人 |
+| [`CHANGELOG.md`](CHANGELOG.md) | バージョンごとの変更履歴、失敗モードを自分の言葉で、背後の計測と検証方法とともに記録。現在 `v1.7.1`。 | ガイドラインの根拠を知りたい人 |
 
 L0–L4 の層（`docs/03` の設計層）：L0 テキスト層（README/ドキュメント。モデルまたは人の良心に頼る）、L1 プロジェクトファイル層（`AGENTS.md` / `CLAUDE.md` などのマーク付きブロック）、L2 コミットフック層（機械的に強制しコミットを止められる）、L3 セッションフック層（リマインダーを注入）、L4 外部スケジュール層（CI や定期タスクで通知）。インストーラーは L0 + L1 + L2 を書き、層ごとに報告します。L3/L4 は現時点では設計目標です。
 
@@ -234,7 +234,7 @@ python -X utf8 tools/leak_scan.py               # 作業ツリー + 全履歴 + 
 </details>
 
 <details>
-<summary><b>実際に効果はありますか？ 対照評価はありますか？</b></summary>
+<summary><b>実際に効果はありますか？対照評価はありますか？</b></summary>
 
 対照ベンチマークも対照群もありません、本リポジトリは事例集であり、`docs/01` もそう書いています。仕組みの面では、L2 フックは餌テスト済み（`tests/test_precommit_hook.py`）、インストーラーの往復はバイト単位（`tests/test_installer_roundtrip.py`）、`selfcheck` が構造・ドリフト・version/tag/CHANGELOG を確認します。エージェントが L1 ブロックを読んだ後により多く準拠するかはホストとモデルに依存し、ここでは確立していません。1 ホストでの探索的チェック（2027-01-01、3 種のスクリプト化タスク × 2 アーム × 2 回反復、そのマシンの既定モデル、隔離設定）は 12 回中 11 回合格しました：スクリプト化コードの 2 タスクは両アームとも 2/2、リポジトリを元の状態に戻すタスクはブロックなし 1/2 対 英語ブロック 2/2、n=1 のシグナルで、効果の測定ではありません。同じチェックで token コストも確認しました（上の「コスト」参照）。
 </details>
@@ -256,7 +256,7 @@ python -X utf8 tools/leak_scan.py               # 作業ツリー + 全履歴 + 
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.7.0},
+  version = {1.7.1},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }

@@ -74,7 +74,7 @@ The installer does not assume host capabilities; it probes them, then installs o
 what it can, and reports the result faithfully.
 
 ```
-What the CURRENT installer (v1.7.0) actually probes / does:
+What the CURRENT installer (v1.7.1) actually probes / does:
   ① Host identity         explicit: --agent claude|codex|gemini|cursor|copilot|generic, and
                           --scope user|project (default: user for claude/codex/gemini,
                           project for cursor/copilot/generic); env: CLAUDE_CONFIG_DIR / CODEX_HOME

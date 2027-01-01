@@ -10,7 +10,7 @@ English | [中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本�
 # Failure modes and mechanism-building in agent collaboration
 
 
-Lifecycle: active, versioned releases; current `v1.7.0`. Name: `hoh-lun-ong-gow` is the repository slug chosen when the project was first created; the project is called agent-lessons.
+Lifecycle: active, versioned releases; current `v1.7.1`. Name: `hoh-lun-ong-gow` is the repository slug chosen when the project was first created; the project is called agent-lessons.
 
 Other repositories by the same author (four frozen research releases and an archived legacy snapshot, each with its own scope and claims): see https://github.com/ON9z?tab=repositories.
 
@@ -57,7 +57,7 @@ example has been abstracted.
 | [`hooks/pre-commit`](hooks/pre-commit) | The portable L2 gate: blocks credential-shaped strings, absolute home paths, >5 MB blobs and unmatched block markers; prints the guideline checklist | want a gate that can say no |
 | [`tools/`](tools/) | `leak_scan.py` (working tree + full history + commit messages) and `check_lang_backticks.py` (CN↔TW code-span parity) | want to check before publishing |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | Feed-target tests for the hook: known-bad samples must be blocked; the escape hatches must work | changed the hook |
-| [`CHANGELOG.md`](CHANGELOG.md) | What changed, version by version, the failure mode in its own words, the measurement behind it, how it was verified. Current: `v1.7.0`. | want the evidence behind a guideline |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed, version by version, the failure mode in its own words, the measurement behind it, how it was verified. Current: `v1.7.1`. | want the evidence behind a guideline |
 
 Layers L0–L4 (design layers from `docs/03`): L0 text (README/docs the agent may read), L1 project-file block (a marked block in e.g. `AGENTS.md` / `CLAUDE.md`), L2 commit hook (machine-enforced gate that can block a commit), L3 session hook (injects a reminder), L4 external scheduling (CI or scheduled task that alerts). The installer writes L0 + L1 + L2 and reports each layer; L3/L4 are design targets.
 
@@ -296,7 +296,7 @@ If you use these guidelines, the installer or the commit hook, please cite:
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.7.0},
+  version = {1.7.1},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }
