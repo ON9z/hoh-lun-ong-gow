@@ -32,6 +32,9 @@ for _s in ("stdout", "stderr"):
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parent / "install" / "core.py"
+import re as _re
+_M = _re.search(r'^VERSION = "([^"]+)"', CORE.read_text(encoding="utf-8"), _re.M)
+CUR_VER = _M.group(1) if _M else "0.0.0"
 
 
 def run(args, env_extra=None, cwd=None):
@@ -215,7 +218,7 @@ def main() -> int:
         ts = d / "cfg_s" / "CLAUDE.md"
         run(["install", "--agent", "claude", "--no-git-hook", "--apply"], env_s, d)
         r_ok = run(["status", "--agent", "claude"], env_s, d)
-        ts.write_bytes(ts.read_bytes().replace(b"v1.5.4", b"v0.0.0", 1))
+        ts.write_bytes(ts.read_bytes().replace(("v" + CUR_VER).encode(), b"v0.0.0", 1))
         r_drift = run(["status", "--agent", "claude"], env_s, d)
         ok = r_ok.returncode == 0 and r_drift.returncode == 1
         bad += 0 if ok else 1
@@ -258,7 +261,86 @@ def main() -> int:
         print(f"  {'[OK]' if ok else '[!!]'} linked worktree：钩子装进 common dir 且真的拦截（并随卸载删除）")
         if not ok:
             print("       ", ok1, ok2, r.returncode, rc, r.stdout[-200:])
+
+        # 15) 符号链接目标：写到链接指向的真实文件，链接本身保留（stow/chezmoi/nix 用户）
+        real_dir = d / "dotfiles"
+        real_dir.mkdir()
+        real = real_dir / "CLAUDE.real.md"
+        real.write_bytes(b"dotfile\n")
+        ldir = d / "linkcfg"
+        ldir.mkdir()
+        link = ldir / "CLAUDE.md"
+        try:
+            link.symlink_to(real)
+            can_symlink = link.is_symlink()
+        except OSError:
+            can_symlink = False
+        if can_symlink:
+            env_l = {"CLAUDE_CONFIG_DIR": str(ldir), "CODEX_HOME": str(d / "codex_l")}
+            r1 = run(["install", "--agent", "claude", "--no-git-hook", "--apply"], env_l, d)
+            still_link = link.is_symlink()
+            blk_in_real = b"agent-lessons:BEGIN" in real.read_bytes()
+            r2 = run(["uninstall", "--agent", "claude", "--no-git-hook", "--apply"], env_l, d)
+            restored = real.read_bytes() == b"dotfile\n" and link.is_symlink()
+            ok = r1.returncode == 0 and still_link and blk_in_real and r2.returncode == 0 and restored
+            bad += 0 if ok else 1
+            print(f"  {'[OK]' if ok else '[!!]'} 符号链接 CLAUDE.md：写真实目标、保留链接、卸载还原")
+            if not ok:
+                print("       ", r1.returncode, still_link, blk_in_real, r2.returncode, restored, r1.stdout[-300:])
+        else:
+            print("  [--] 符号链接用例：本机不允许创建符号链接 ⇒ 跳过（未计失败）")
+
+        # 16) 新 agent / scope / 目标路径
+        proj2 = d / "proj2"
+        proj2.mkdir()
+        cases = [
+            ("claude --scope project", ["install", "--agent", "claude", "--scope", "project",
+                                        "--target", str(proj2), "--no-git-hook", "--apply"], proj2 / "CLAUDE.md"),
+            ("codex --scope project", ["install", "--agent", "codex", "--scope", "project",
+                                       "--target", str(proj2), "--no-git-hook", "--apply"], proj2 / "AGENTS.md"),
+            ("gemini --scope project", ["install", "--agent", "gemini", "--scope", "project",
+                                        "--target", str(proj2), "--no-git-hook", "--apply"], proj2 / "GEMINI.md"),
+            ("copilot（项目级）", ["install", "--agent", "copilot",
+                                  "--target", str(proj2), "--no-git-hook", "--apply"], proj2 / ".github" / "copilot-instructions.md"),
+        ]
+        for label, args, expect in cases:
+            r = run(args, env, d)
+            txt = expect.read_text(encoding="utf-8", errors="replace") if expect.exists() else ""
+            ok = r.returncode == 0 and expect.exists() and "agent-lessons:BEGIN" in txt
+            bad += 0 if ok else 1
+            print(f"  {'[OK]' if ok else '[!!]'} 新目标路径：{label} → {expect.name}   rc={r.returncode}")
+            if not ok:
+                print("       ", r.stdout[-300:])
+
+        # 16b) gemini 用户级路径走假 HOME；copilot --scope user 必须 rc=2 且不写文件
+        fake_home = d / "fakehome"
+        fake_home.mkdir()
+        env_g = {"CLAUDE_CONFIG_DIR": str(d / "claude_g"), "CODEX_HOME": str(d / "codex_g"),
+                 "HOME": str(fake_home), "USERPROFILE": str(fake_home)}
+        r = run(["install", "--agent", "gemini", "--no-git-hook", "--apply"], env_g, d)
+        gpath = fake_home / ".gemini" / "GEMINI.md"
+        ok = r.returncode == 0 and gpath.exists() and "agent-lessons:BEGIN" in gpath.read_text(encoding="utf-8", errors="replace")
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} gemini 用户级：~/.gemini/GEMINI.md   rc={r.returncode}")
+        if not ok:
+            print("       ", r.stdout[-300:])
+        r = run(["install", "--agent", "copilot", "--scope", "user", "--target", str(proj2),
+                 "--no-git-hook", "--apply"], env, d)
+        ok = r.returncode == 2 and "scope" in (r.stdout + r.stderr).lower()
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} copilot --scope user ⇒ 清晰报错 rc=2   rc={r.returncode}")
+
+        # 17) 英文块打印的准则数用英文目录（32=32；用缺失目录的喂靶无法从 CLI 造，查输出含 32）
+        r = run(["install", "--agent", "claude", "--no-git-hook", "--lang", "en", "--apply"],
+                {"CLAUDE_CONFIG_DIR": str(d / "cfg_en"), "CODEX_HOME": str(d / "codex_en")}, d)
+        ok = r.returncode == 0 and "32 条准则" in r.stdout
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} --lang en 安装：打印 32 条准则   rc={r.returncode}")
     finally:
+        for _r, _ds, _fs in os.walk(d):
+            for _n in _fs:
+                try: os.chmod(os.path.join(_r, _n), stat.S_IWRITE | stat.S_IREAD)
+                except OSError: pass
         shutil.rmtree(d, ignore_errors=True)
 
     print(f"\n结果：{'[OK] 全部符合预期' if bad == 0 else f'[!!] {bad} 项不符'}")

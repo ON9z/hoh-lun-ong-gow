@@ -6,6 +6,60 @@ with the single source of truth being `install/core.py: VERSION`.
 
 ---
 
+## [1.6.0] — 2027-01-01
+
+**Theme: coverage for the agents people actually use, and the guards' own blind spots.**
+
+The 2026-12-31 block injected the same 32 guidelines into every supported host, but only four
+targets existed, `--agent claude` could not write a project file, and an independent walkthrough
+found that the credential regex let `aws_secret_access_key = ...` through and that the inline
+`agent-lessons:allow` marker could excuse a credential line. This release adds Gemini CLI and
+GitHub Copilot targets, project scope, a symlink-safe writer, and four hook fixes, each with a
+feed-target test.
+
+### Added
+
+- **`--agent gemini`** — user `~/.gemini/GEMINI.md`, project `<target>/GEMINI.md` (`--scope project`).
+- **`--agent copilot`** — project `<target>/.github/copilot-instructions.md`.
+- **`--scope user|project`** for `claude` / `codex` / `gemini` (defaults stay user-level, so
+  existing installs are unchanged); project-only agents reject `--scope user` with exit code 2.
+- **`--non-interactive`** — never prompt (CI / pipes): first install takes the defaults.
+- **Hook `AGENT_LESSONS_QUIET=1`** — suppresses only the 32-line checklist (clean commit output
+  2,353 B → 215 B); blocks, errors and exit codes are unchanged.
+- **Hook hint lines** — each finding now names the related guideline or fix (e.g. large files →
+  guideline [31]; unmatched markers → [09]; home paths → use `~` or `agent-lessons:allow`).
+- **Installer warning** when the L2 hook target is this repository itself (running install from
+  inside a clone without `--target` would otherwise put the hook in the wrong repo).
+- **Executable bits** on `install/install.sh`, `install/core.py`, `hooks/pre-commit` in the git
+  index, so `./install/install.sh` works on a fresh POSIX clone.
+
+### Fixed
+
+- **Credentials regex** missed suffixed key names (`aws_secret_access_key`, `aws_access_key_id`,
+  `client_secret`, `refresh_token`, `auth_token`), `github_pat_`, Slack `xox[baprs]-`, Google
+  `AIza…`, and `sk-proj-`. All now block; new feed-target cases cover each shape.
+- **`agent-lessons:allow` no longer exempts credential-shaped strings** — the guarded party can
+  write the marker too, so it is honoured only for the home-path check (guideline 21).
+- **Symlinked config files are preserved** — `_write` now writes to the symlink's real target
+  instead of replacing the link with a regular file (stow / chezmoi / nix users).
+- **`--lang en` install** reports the English guideline count (was hard-coded to the Chinese list).
+- **Prerequisites wording** in the README: Python 3.8+ is needed for the installer; `git` only for
+  the L2 commit hook.
+- **Corrupted hook recovery** documented: delete `.git/hooks/pre-commit` and re-run install.
+
+### Documentation
+
+- Measured cost: the injected block is 4,606 chars / ~3.1k tokens (zh) and 10,897 chars /
+  ~2.9k tokens (en) under a Qwen2.5 BPE proxy; a real Claude Code call (isolated config) added
+  +2,854 input tokens for the zh block; the block loads once per session, not per turn.
+- "Downloaded the ZIP" instructions (L1 installs; L2 is skipped because a ZIP has no `.git`),
+  CI isolation note (`CLAUDE_CONFIG_DIR` / `CODEX_HOME`; on Windows `Path.home()` reads
+  `USERPROFILE`), evidence-base note for guidelines 01–19 vs 20–32, and a FAQ on
+  "does it actually work?" with an honest n=1 exploratory A/B result (11/12 passes; not an effect
+  measurement) plus the official-doc paths for every supported agent (`docs/03`).
+
+---
+
 ## Release backfill and repository notes
 
 - 2027-01-01 (UTC+8): the GitHub Release notes for the older tags `v1.3.7` and `v1.4.0`, and for

@@ -63,9 +63,10 @@
 安装器**不假设**宿主能力，而是**探测**，然后**只装能装的**，并把结果如实报出来。
 
 ```
-当前安装器（v1.5.4）实际探测 / 做的事：
-  ① 宿主标识        显式指定：--agent claude|codex|cursor|generic（除 ② 的
-                     CLAUDE_CONFIG_DIR / CODEX_HOME 环境变量外不做自动识别）
+当前安装器（v1.6.0）实际探测 / 做的事：
+  ① 宿主标识        显式指定：--agent claude|codex|gemini|cursor|copilot|generic，
+                     以及 --scope user|project（默认：claude/codex/gemini 为 user，
+                     cursor/copilot/generic 为 project）；环境变量：CLAUDE_CONFIG_DIR / CODEX_HOME
   ② L1 的目标文件   每个 agent 的路径 + 是否存在 / 可读 / 可写
   ④ L2 的可用性     目标目录是否在 git 仓库内（worktree 感知）；不是 ⇒
                      打印「这一层装不上」并继续
@@ -76,6 +77,19 @@
 **⇒ 输出是逐层的「装了什么 / 没装成什么 / 为什么」**（每行以 `[OK]` / `[--]` 开头），
 而不是笼统的"安装成功"。当前安装器实现的是 L0（文本）+ L1（带标记的块）+ L2（git 钩子）；
 L3/L4 仍是给有需要的宿主留的设计目标。
+
+**每个 `--agent` 写到哪里（2027-01-01 对照官方文档核实）：**
+
+| `--agent` | 默认 scope | 用户级文件 | 项目文件 | 依据 |
+|---|---|---|---|---|
+| `claude` | user | `~/.claude/CLAUDE.md`（或 `$CLAUDE_CONFIG_DIR/CLAUDE.md`） | `<target>/CLAUDE.md` | code.claude.com/docs/en/memory；没有 CLAUDE.md 时也读根目录 `AGENTS.md` |
+| `codex` | user | `~/.codex/AGENTS.md`（或 `$CODEX_HOME/AGENTS.md`） | `<target>/AGENTS.md` | agents.md / OpenAI Codex 文档 |
+| `gemini` | user | `~/.gemini/GEMINI.md` | `<target>/GEMINI.md` | google-gemini/gemini-cli docs/cli/gemini-md.md |
+| `cursor` | project | — | `<target>/AGENTS.md` | agents.md（Cursor 读根目录 `AGENTS.md`） |
+| `copilot` | project | — | `<target>/.github/copilot-instructions.md` | docs.github.com/en/copilot/reference/custom-instructions-support |
+| `generic` | project | — | `<target>/AGENTS.md` | 任何读根目录 `AGENTS.md` 的 Agent（Codex、没有 CLAUDE.md 的 Claude Code、Cursor、Cline、Windsurf、Copilot 代理入口） |
+
+Cline（`.clinerules/`、`AGENTS.md`）、Windsurf/Devin Local（rule files、`AGENTS.md`）与 Aider（`--read CONVENTIONS.md`，不做安装目标）在此列出以备查阅；安装器只写上面六种目标。
 
 > **判据：「它死了 / 它没跑 / 它被截了，谁知道？」**
 > `status` 说出 L1 块是否已装、是否与准则一致（漂移或标记损坏时退出码 1）；

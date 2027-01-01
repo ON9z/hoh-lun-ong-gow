@@ -1,0 +1,50 @@
+agent-lessons v1.6.0 — 2027-01-01
+=================================
+
+WHAT CHANGED
+  * Agents and scope.
+    - New targets: --agent gemini (user ~/.gemini/GEMINI.md; --scope project -> <target>/GEMINI.md)
+      and --agent copilot (project <target>/.github/copilot-instructions.md).
+    - New --scope user|project for claude / codex / gemini (defaults stay user-level, so existing
+      installs are unchanged); project-only agents reject --scope user with exit code 2.
+    - --non-interactive: never prompt (CI / pipes); first install takes defaults.
+    - Installer warns when the L2 hook target is this repository itself (running from a clone
+      without --target would otherwise install the hook into the wrong repo).
+
+  * Hook (L2) blind spots, each with a feed-target test.
+    - Credential regex now also blocks suffixed key names (aws_secret_access_key,
+      aws_access_key_id, client_secret, refresh_token, auth_token), github_pat_, Slack
+      xox[baprs]-, Google AIza..., and sk-proj-.
+    - agent-lessons:allow is NO LONGER honoured for credential-shaped strings; it remains an
+      escape hatch for the home-path check only (the guarded party can write the marker too).
+    - Per-finding hint lines name the related guideline or fix; AGENT_LESSONS_QUIET=1 suppresses
+      only the 32-line checklist (clean commit output 2,353 B -> 215 B; blocks unchanged);
+      header notes how to recover from a damaged hook.
+
+  * Installer fixes.
+    - Symlinked config files are preserved: _write writes to the link's real target instead of
+      replacing the link with a regular file (stow / chezmoi / nix users).
+    - --lang en install reports the English guideline count.
+    - Executable bits set in the git index for install/install.sh, install/core.py and
+      hooks/pre-commit, so ./install/install.sh works on a fresh POSIX clone.
+    - README prerequisites corrected (Python 3.8+ for the installer; git only for L2).
+
+  * Documentation.
+    - Measured token cost: block 4,606 chars / ~3.1k tokens (zh), 10,897 chars / ~2.9k tokens
+      (en) under a Qwen2.5 BPE proxy; a real Claude Code call (isolated config) added +2,854
+      input tokens for the zh block; loaded once per session, not per turn; hook checklist
+      ~2.4 KB on a clean commit, suppressible with AGENT_LESSONS_QUIET=1.
+    - "Downloaded the ZIP" instructions (L1 installs; L2 is skipped because a ZIP has no .git),
+      CI isolation note (CLAUDE_CONFIG_DIR / CODEX_HOME; Windows Path.home() reads USERPROFILE),
+      evidence-base note (guidelines 01-19 vs 20-32), FAQ on whether it works (honest n=1
+      exploratory A/B: 11/12 runs passed; not an effect measurement), FAQ on recovering from a
+      damaged hook, and official-doc paths per agent in docs/03.
+
+VERIFICATION
+  - python -X utf8 install/core.py selfcheck
+  - python -X utf8 tests/test_precommit_hook.py     (feed-target: known-bad blocked, escapes work)
+  - python -X utf8 tests/test_installer_roundtrip.py
+  - python -X utf8 tests/test_leak_scan.py
+  - python -X utf8 tools/check_lang_backticks.py
+  - python -X utf8 tools/leak_scan.py
+  - GitHub Actions selfcheck matrix: ubuntu-latest / windows-latest / macos-latest

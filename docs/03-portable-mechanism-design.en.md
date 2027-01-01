@@ -76,9 +76,10 @@ The installer **does not assume** host capabilities; it **probes** them, then **
 what it can**, and reports the result faithfully.
 
 ```
-What the CURRENT installer (v1.5.4) actually probes / does:
-  ① Host identity         explicit: --agent claude|codex|cursor|generic (no auto-detection
-                          beyond the CLAUDE_CONFIG_DIR / CODEX_HOME env vars for ②)
+What the CURRENT installer (v1.6.0) actually probes / does:
+  ① Host identity         explicit: --agent claude|codex|gemini|cursor|copilot|generic, and
+                          --scope user|project (default: user for claude/codex/gemini,
+                          project for cursor/copilot/generic); env: CLAUDE_CONFIG_DIR / CODEX_HOME
   ② L1's target file      path per agent + whether it exists / is readable / is writable
   ④ L2's availability     is the target directory inside a git repository (worktree-aware);
                           if not: prints "this layer cannot be installed" and continues
@@ -90,6 +91,19 @@ What the CURRENT installer (v1.5.4) actually probes / does:
 starts with `[OK]` / `[--]`), not a vague "installation succeeded". The current installer
 implements L0 (text) + L1 (the marked block) + L2 (the git hook); L3/L4 remain design targets
 for hosts that need them.
+
+**Where each `--agent` writes (verified against official docs, 2027-01-01):**
+
+| `--agent` | Default scope | User-level file | Project file | Source |
+|---|---|---|---|---|
+| `claude` | user | `~/.claude/CLAUDE.md` (or `$CLAUDE_CONFIG_DIR/CLAUDE.md`) | `<target>/CLAUDE.md` | code.claude.com/docs/en/memory; also reads root `AGENTS.md` when no CLAUDE.md exists |
+| `codex` | user | `~/.codex/AGENTS.md` (or `$CODEX_HOME/AGENTS.md`) | `<target>/AGENTS.md` | agents.md / OpenAI Codex documentation |
+| `gemini` | user | `~/.gemini/GEMINI.md` | `<target>/GEMINI.md` | google-gemini/gemini-cli docs/cli/gemini-md.md |
+| `cursor` | project | — | `<target>/AGENTS.md` | agents.md (Cursor reads a root `AGENTS.md`) |
+| `copilot` | project | — | `<target>/.github/copilot-instructions.md` | docs.github.com/en/copilot/reference/custom-instructions-support |
+| `generic` | project | — | `<target>/AGENTS.md` | any agent that reads a root `AGENTS.md` (Codex, Claude Code without CLAUDE.md, Cursor, Cline, Windsurf, Copilot agent surfaces) |
+
+Cline (`.clinerules/`, `AGENTS.md`), Windsurf/Devin Local (rule files, `AGENTS.md`) and Aider (`--read CONVENTIONS.md`, not a target) are documented here for completeness; the installer only writes the six targets above.
 
 > **The criterion: "If it dies / it doesn't run / it gets cut off, who knows?"**
 > `status` says whether the L1 block is installed and matches the guidelines (and exits 1 on

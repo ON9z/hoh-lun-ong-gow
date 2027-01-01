@@ -11,7 +11,7 @@
 # Failure modes and mechanism-building in agent collaboration
 
 
-**Lifecycle:** active — versioned releases; current `v1.5.4`. **Name:** `hoh-lun-ong-gow` is the repository slug chosen when the project was first created; the project is called **agent-lessons**.
+**Lifecycle:** active — versioned releases; current `v1.6.0`. **Name:** `hoh-lun-ong-gow` is the repository slug chosen when the project was first created; the project is called **agent-lessons**.
 
 **Other repositories by the same author** (four frozen research releases and an archived legacy snapshot, each with its own scope and claims): see https://github.com/ON9z?tab=repositories.
 
@@ -58,7 +58,7 @@ example has been abstracted.
 | [`hooks/pre-commit`](hooks/pre-commit) | The portable L2 gate: blocks credential-shaped strings, absolute home paths, >5 MB blobs and unmatched block markers; prints the guideline checklist | want a gate that can say no |
 | [`tools/`](tools/) | `leak_scan.py` (working tree + full history + commit messages) and `check_lang_backticks.py` (CN↔TW code-span parity) | want to check before publishing |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | Feed-target tests for the hook: known-bad samples must be blocked; the escape hatches must work | changed the hook |
-| [`CHANGELOG.md`](CHANGELOG.md) | **What changed, version by version** — the failure mode in its own words, the measurement behind it, how it was verified. Current: `v1.5.4`. | want the evidence behind a guideline |
+| [`CHANGELOG.md`](CHANGELOG.md) | **What changed, version by version** — the failure mode in its own words, the measurement behind it, how it was verified. Current: `v1.6.0`. | want the evidence behind a guideline |
 
 **Layers L0–L4** (design layers from `docs/03`): L0 text (README/docs the agent may read), L1 project-file block (a marked block in e.g. `AGENTS.md` / `CLAUDE.md`), L2 commit hook (machine-enforced gate that can block a commit), L3 session hook (injects a reminder), L4 external scheduling (CI or scheduled task that alerts). The installer writes L0 + L1 + L2 and reports each layer; L3/L4 are design targets.
 
@@ -136,18 +136,22 @@ install\install.cmd install --agent claude --apply
 powershell -ExecutionPolicy Bypass -File install\install.ps1 status
 powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --apply
 ```
-`--agent` accepts `claude` / `codex` / `cursor` / `generic`. `--lang` chooses the injected block's language: `zh` (default on first install) or `en`; **if omitted, the language already recorded in your block is kept** (same for `--teams`). `--target <dir>` sets the project root: it moves the `cursor`/`generic` target file and the L2 hook; `claude`/`codex` always write their user-level file.
+`--agent` accepts `claude` / `codex` / `gemini` / `cursor` / `copilot` / `generic`. `--lang` chooses the injected block's language: `zh` (default on first install) or `en`; **if omitted, the language already recorded in your block is kept** (same for `--teams`). `--scope user` (default for `claude` / `codex` / `gemini`) writes the user-level file; `--scope project` writes the project file under `--target`. `--target <dir>` also sets where the L2 commit hook is installed: pass your own project directory, otherwise running from this cloned repository installs the hook into this clone (the installer prints a warning when the target is this repository). `--non-interactive` skips the first-install question for scripts and CI.
+
+**Downloaded the ZIP instead of cloning?** Unzip it and run the same commands (`sh install/install.sh ...`, `install.cmd`, or `install.ps1`). The L1 block installs normally. A ZIP has no `.git`, so the L2 hook is skipped (the installer says so); use `git clone` if you want L2 inside this repository, or pass `--target` pointing at your own git project. **In automation**, point `CLAUDE_CONFIG_DIR` / `CODEX_HOME` at a temporary directory so tests never touch your real config; on Windows `Path.home()` reads `USERPROFILE`, not `HOME`.
 
 ### What `--agent` edits
 
 | `--agent` | Target file | Notes |
 |---|---|---|
-| `claude` | `~/.claude/CLAUDE.md` (or `$CLAUDE_CONFIG_DIR/CLAUDE.md`) | user-level: every project for this user |
-| `codex` | `~/.codex/AGENTS.md` (or `$CODEX_HOME/AGENTS.md`) | user-level: every Codex project |
-| `cursor` | `<target>/AGENTS.md` (`--target` defaults to the current directory) | project-level |
-| `generic` | `<target>/AGENTS.md` (pass `--target <dir>`) | project-level; any agent that reads a root file |
+| `claude` | user `~/.claude/CLAUDE.md` (or `$CLAUDE_CONFIG_DIR/CLAUDE.md`); project `<target>/CLAUDE.md` | user-level by default; `--scope project` writes the project file. Claude Code also reads a project `AGENTS.md` when no CLAUDE.md exists |
+| `codex` | user `~/.codex/AGENTS.md` (or `$CODEX_HOME/AGENTS.md`); project `<target>/AGENTS.md` | user-level by default; `--scope project` writes the project file |
+| `gemini` | user `~/.gemini/GEMINI.md`; project `<target>/GEMINI.md` | user-level by default; `--scope project` writes the project file (Gemini CLI) |
+| `cursor` | `<target>/AGENTS.md` (`--target` defaults to the current directory) | project-level; Cursor also reads a root AGENTS.md |
+| `copilot` | `<target>/.github/copilot-instructions.md` | project-level; covers GitHub Copilot surfaces that read repository-wide instructions |
+| `generic` | `<target>/AGENTS.md` (pass `--target <dir>`) | project-level; any agent that reads a root AGENTS.md (Codex, Claude Code without CLAUDE.md, Cursor, Cline, Windsurf, Copilot agent surfaces) |
 
-The L2 hook goes to `<target>/.git/hooks/pre-commit` unless `--no-git-hook` is given (it refuses to overwrite a hook it did not install).
+The L2 hook goes to `<target>/.git/hooks/pre-commit` unless `--no-git-hook` is given (it refuses to overwrite a hook it did not install). Paths above follow each agent's official documentation (see `docs/03` for the links); Aider is not a target because it needs `--read CONVENTIONS.md` in its own config.
 
 **⇒ After installing, verify the install itself** (no network needed; the tool prints in Chinese in every locale and exits 0 when all checks pass):
 
@@ -167,10 +171,13 @@ python -X utf8 tools/leak_scan.py               # working tree + full history + 
 | **Which layers to install** | The current installer writes L0 text + the L1 block + the L2 git hook where available (see `docs/03` §4); it **reports each layer as installed or not** (e.g. a target that is not a git repository gets no L2). L3/L4 are design targets, not probed yet. |
 | **Commit hook** | Installed by default (it only writes into `.git/hooks/`, local and reversible). It is **the only layer that does not depend on the host and can genuinely say "no"**. |
 
+**Cost (measured 2027-01-01).** The injected block is loaded once per session by the host, not per turn: 4,606 characters / about 3.1k tokens in Chinese (`zh`) and 10,897 characters / about 2.9k tokens in English (`en`) under a Qwen2.5 BPE proxy; a real Claude Code call on this machine (isolated config, its configured model) showed +2,854 input tokens for the `zh` block. The L2 hook adds no model tokens; on a clean commit it prints a 32-line checklist (2,353 bytes, about 600 tokens if the agent reads commit output) — set `AGENT_LESSONS_QUIET=1` to keep only the short summary and block messages. This README and `docs/` are not loaded automatically.
+
+**Evidence base.** Most guidelines 01–19 are illustrated by failure-mode entries in `docs/01`; later guidelines (20–32) are mechanism-derived — their evidence is the argument, counterexample and self-tests in `docs/02`, `tests/` and `selfcheck` rather than a separate incident entry in `docs/01`.
+
 ## Prerequisites and **what it does not depend on**
 
-**There is only one prerequisite: `git`** (used for the L2 commit hook). Python 3.8+ is needed
-only by the installer, and **nothing here goes online**.
+**Prerequisites:** Python 3.8+ to run the installer, and `git` only for the L2 commit hook. **Nothing here goes online.**
 
 **Explicitly not depended on** (this column matters more than the one above):
 
@@ -240,7 +247,7 @@ welcome:
 <details>
 <summary><b>Which agents are supported?</b></summary>
 
-`claude`, `codex`, `cursor` and `generic` (any project that reads a root `AGENTS.md`). A plain API loop gets only the L0 text (this README and `docs/`) and the L2 commit hook.
+`claude`, `codex`, `gemini`, `cursor`, `copilot` and `generic` (any project that reads a root `AGENTS.md`). A plain API loop gets only the L0 text (this README and `docs/`) and the L2 commit hook.
 </details>
 
 <details>
@@ -258,13 +265,25 @@ No. There is no network access, no telemetry and no API key. The installer edits
 <details>
 <summary><b>The hook blocked my commit — what now?</b></summary>
 
-Fix the line, or put `agent-lessons:allow` on that line, or use `git commit --no-verify`, or set `AGENT_LESSONS_STRICT=0` to make it warn only. The hook blocks only what is genuinely detectable (credentials, absolute home paths, >5 MB blobs, unmatched markers); the remaining rules are printed as a checklist.
+Fix the line, or put `agent-lessons:allow` on that line, or use `git commit --no-verify`, or set `AGENT_LESSONS_STRICT=0` to make it warn only. The inline `agent-lessons:allow` marker is honoured for the home-path check only — never for credential-shaped strings; `AGENT_LESSONS_QUIET=1` suppresses only the checklist (blocks and errors still print). The hook blocks only what is genuinely detectable (credentials, absolute home paths, >5 MB blobs, unmatched markers); the remaining rules are printed as a checklist.
 </details>
 
 <details>
 <summary><b>Why doesn't the hook check all 32 rules?</b></summary>
 
 Most engineering guidelines are not machine-checkable ("are your assertions two-sided?" cannot be detected from a diff). A hook that pretended to check them would be a gate that always passes — worse than no gate, because it buys attention (see `hooks/pre-commit`, lines 9–14).
+</details>
+
+<details>
+<summary><b>Does it actually work? Is there a controlled evaluation?</b></summary>
+
+No controlled benchmark or control group exists — this repository is a case series, and `docs/01` says so. Mechanically, the L2 hook is feed-target tested (`tests/test_precommit_hook.py`), the installer round-trip is byte-exact (`tests/test_installer_roundtrip.py`), and `selfcheck` covers structure, drift and version/tag/CHANGELOG. Whether an agent complies more often after reading the L1 block is host- and model-dependent and is not established here. An exploratory check on one host (2027-01-01; 3 scripted tasks × 2 arms × 2 repetitions, the configured default model, isolated config) passed 11/12 runs: both arms passed the two scripted code tasks 2/2, and the repository-cleanliness task passed 1/2 without the block versus 2/2 with the English block — an n=1 signal, not a measure of effect. The same check confirmed the token cost (see "Cost" above).
+</details>
+
+<details>
+<summary><b>Git says it cannot spawn .git/hooks/pre-commit — what now?</b></summary>
+
+The hook file is damaged or not executable. Delete `.git/hooks/pre-commit` and re-run `install/core.py install --agent <agent> --apply` (or run `install/core.py status` to inspect it). If a non-agent-lessons hook lives there, the installer refuses to overwrite it and prints the path.
 </details>
 
 ---
@@ -298,7 +317,7 @@ See [`LICENSE`](LICENSE).
 # Agent 协作的失效模式与机制建设
 
 
-**生命周期：** 活跃维护 —— 带版本发布；当前 `v1.5.4`。**名称说明：** `hoh-lun-ong-gow` 是项目最初创建时的仓库名（slug）；项目本身叫 **agent-lessons**。
+**生命周期：** 活跃维护 —— 带版本发布；当前 `v1.6.0`。**名称说明：** `hoh-lun-ong-gow` 是项目最初创建时的仓库名（slug）；项目本身叫 **agent-lessons**。
 
 **同一作者的其他仓库**（四个已冻结的研究发布和一个归档的遗留快照，各有自己的范围与主张）：见 https://github.com/ON9z?tab=repositories。
 
@@ -341,7 +360,7 @@ See [`LICENSE`](LICENSE).
 | [`hooks/pre-commit`](hooks/pre-commit) | 可移植的 L2 闸门：拦截凭据样式串、绝对家目录路径、>5 MB 大文件、不成对的块标记；打印准则清单 | 想要一道能说“不”的闸门 |
 | [`tools/`](tools/) | `leak_scan.py`（工作区 + 全历史 + 提交信息）与 `check_lang_backticks.py`（简繁代码 span 一致） | 想发布前自检 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | 钩子的喂靶测试：已知坏样本必须被拦，逃生口必须可用 | 改了钩子 |
-| [`CHANGELOG.md`](CHANGELOG.md) | **逐版本的变更记录** —— 用自己的话讲清失效模式、背后的实测、如何被验证。当前 `v1.5.4`。 | 想看某条准则背后的证据 |
+| [`CHANGELOG.md`](CHANGELOG.md) | **逐版本的变更记录** —— 用自己的话讲清失效模式、背后的实测、如何被验证。当前 `v1.6.0`。 | 想看某条准则背后的证据 |
 
 **L0–L4 分层**（`docs/03` 的设计分层）：L0 文本层（README/文档，靠模型或人自觉读）、L1 项目文件层（在 `AGENTS.md` / `CLAUDE.md` 之类文件里的标记块）、L2 提交钩子层（机器强制、能拦住提交）、L3 会话钩子层（注入提醒）、L4 外部调度层（CI 或计划任务告警）。安装器写 L0 + L1 + L2 并逐层报告；L3/L4 目前只是设计目标。
 
@@ -407,18 +426,22 @@ install\install.cmd install --agent claude --apply
 powershell -ExecutionPolicy Bypass -File install\install.ps1 status
 powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --apply
 ```
-`--agent` 支持 `claude` / `codex` / `cursor` / `generic`。`--lang` 选择注入块的语言：`zh`（首次安装默认）或 `en`；**不给则沿用块里已记录的语言**（`--teams` 同理）。`--target <dir>` 指定项目根目录：它只移动 `cursor`/`generic` 的目标文件与 L2 钩子；`claude`/`codex` 总是写各自的用户级文件。
+`--agent` 支持 `claude` / `codex` / `gemini` / `cursor` / `copilot` / `generic`。`--lang` 选择注入块的语言：`zh`（首次安装默认）或 `en`；**不给则沿用块里已记录的语言**（`--teams` 同理）。`--scope user`（`claude` / `codex` / `gemini` 的默认）写用户级文件；`--scope project` 写 `--target` 下的项目文件。`--target <dir>` 同时决定 L2 提交钩子装到哪里：请传你自己的项目目录，否则在本克隆仓库里运行会把钩子装进本仓库（目标为本仓库时安装器会打印警告）。`--non-interactive` 供脚本与 CI 跳过首次安装提问。
+
+**下载的是 ZIP 而不是 clone？** 解压后同样运行这些命令（`sh install/install.sh ...`、`install.cmd` 或 `install.ps1`）。L1 块照常安装。ZIP 里没有 `.git`，所以 L2 钩子会跳过（安装器会明说）；要在本仓库里用 L2 就改用 `git clone`，或者用 `--target` 指向你自己的 git 项目。**自动化环境**请把 `CLAUDE_CONFIG_DIR` / `CODEX_HOME` 指到临时目录，避免测试动到真实配置；Windows 上 `Path.home()` 读的是 `USERPROFILE`，不是 `HOME`。
 
 ### `--agent` 会改哪些文件
 
 | `--agent` | 目标文件 | 说明 |
 |---|---|---|
-| `claude` | `~/.claude/CLAUDE.md`（或 `$CLAUDE_CONFIG_DIR/CLAUDE.md`） | 用户级：该用户的所有项目 |
-| `codex` | `~/.codex/AGENTS.md`（或 `$CODEX_HOME/AGENTS.md`） | 用户级：所有 Codex 项目 |
-| `cursor` | `<target>/AGENTS.md`（`--target` 默认当前目录） | 项目级 |
-| `generic` | `<target>/AGENTS.md`（传 `--target <dir>`） | 项目级；任何会读根目录文件的 Agent |
+| `claude` | 用户 `~/.claude/CLAUDE.md`（或 `$CLAUDE_CONFIG_DIR/CLAUDE.md`）；项目 `<target>/CLAUDE.md` | 默认用户级；`--scope project` 写项目文件。没有 CLAUDE.md 时 Claude Code 也读项目 `AGENTS.md` |
+| `codex` | 用户 `~/.codex/AGENTS.md`（或 `$CODEX_HOME/AGENTS.md`）；项目 `<target>/AGENTS.md` | 默认用户级；`--scope project` 写项目文件 |
+| `gemini` | 用户 `~/.gemini/GEMINI.md`；项目 `<target>/GEMINI.md` | 默认用户级；`--scope project` 写项目文件（Gemini CLI） |
+| `cursor` | `<target>/AGENTS.md`（`--target` 默认当前目录） | 项目级；Cursor 也读根目录 AGENTS.md |
+| `copilot` | `<target>/.github/copilot-instructions.md` | 项目级；覆盖读仓库级指令的 GitHub Copilot 入口 |
+| `generic` | `<target>/AGENTS.md`（传 `--target <dir>`） | 项目级；任何会读根目录 AGENTS.md 的 Agent（Codex、没有 CLAUDE.md 的 Claude Code、Cursor、Cline、Windsurf、Copilot 代理入口） |
 
-L2 钩子装到 `<target>/.git/hooks/pre-commit`（除非给 `--no-git-hook`；它拒绝覆盖不是自己装的钩子）。
+L2 钩子装到 `<target>/.git/hooks/pre-commit`（除非给 `--no-git-hook`；它拒绝覆盖不是自己装的钩子）。上表路径依据各家官方文档（链接见 `docs/03`）；Aider 不做目标，因为它需要在自己的配置里 `--read CONVENTIONS.md`。
 
 **⇒ 装完先验证安装本身**（全程不联网；工具在任何区域设置下都输出中文，全部通过时退出码 0）：
 
@@ -438,9 +461,13 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 | **装哪几层** | 当前安装器写 L0 文本 + L1 块 + L2 git 钩子（见 `docs/03` §4），**逐层报告装上了还是没有**（例如目标不在 git 仓库里就没有 L2）。L3/L4 是设计目标，尚未探测。 |
 | **提交钩子** | 默认装（它只写进 `.git/hooks/`，本地、可逆）。它是**唯一不依赖宿主、又能真的说"不"**的一层。 |
 
+**成本（2027-01-01 实测）。** 注入块由宿主每会话加载一次，不是每轮都加载：中文（`zh`）4,606 字符 / 约 3.1k tokens，英文（`en`）10,897 字符 / 约 2.9k tokens（Qwen2.5 BPE 代理计数）；本机真实 Claude Code 调用（隔离配置、其默认模型）显示 `zh` 块增加 +2,854 input tokens。L2 钩子不增加模型 token；一次干净提交会打印 32 行清单（2,353 字节，agent 若读取 commit 输出约 600 tokens）——设 `AGENT_LESSONS_QUIET=1` 可只保留短摘要与拦截信息。本 README 与 `docs/` 不会被自动加载。
+
+**证据基础。** 准则 01–19 大多对应 `docs/01` 的失效模式条目；较后的准则（20–32）由机制推导而来 —— 其证据是 `docs/02`、`tests/` 与 `selfcheck` 里的论证、反例和自测，而不是 `docs/01` 里另有一条事故记录。
+
 ## 前置与**不依赖**
 
-**前置只有一条：`git`**（用于 L2 提交钩子）。Python 3.8+ 仅安装器需要，**全程不联网**。
+**前置：** 运行安装器需要 Python 3.8+；`git` 只在安装 L2 提交钩子时需要。**全程不联网**。
 
 **明确不依赖**（这一栏比上面那栏重要）：
 
@@ -493,7 +520,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 <details>
 <summary><b>支持哪些 Agent？</b></summary>
 
-`claude`、`codex`、`cursor` 与 `generic`（任何会读根目录 `AGENTS.md` 的项目）。纯 API 循环只能拿到 L0 文本（本 README 与 `docs/`）和 L2 提交钩子。
+`claude`、`codex`、`gemini`、`cursor`、`copilot` 与 `generic`（任何会读根目录 `AGENTS.md` 的项目）。纯 API 循环只能拿到 L0 文本（本 README 与 `docs/`）和 L2 提交钩子。
 </details>
 
 <details>
@@ -511,13 +538,25 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 <details>
 <summary><b>钩子拦了我的提交 —— 怎么办？</b></summary>
 
-修那一行，或在该行加 `agent-lessons:allow`，或用 `git commit --no-verify`，或设 `AGENT_LESSONS_STRICT=0` 让它只警告不拦。钩子只拦真正可检测的东西（凭据、绝对家目录路径、>5 MB 大文件、不成对标记）；其余准则以清单形式打印。
+修那一行，或在该行加 `agent-lessons:allow`，或用 `git commit --no-verify`，或设 `AGENT_LESSONS_STRICT=0` 让它只警告不拦。行内 `agent-lessons:allow` 只对家目录路径检查生效——对凭据样式永不生效；`AGENT_LESSONS_QUIET=1` 只压清单（拦截与错误照旧打印）。钩子只拦真正可检测的东西（凭据、绝对家目录路径、>5 MB 大文件、不成对标记）；其余准则以清单形式打印。
 </details>
 
 <details>
 <summary><b>为什么钩子不检查全部 32 条准则？</b></summary>
 
 多数工程准则无法机器检查（“你的断言双向夹逼了吗？”无法从 diff 里检测）。假装检查它们的钩子会是一道永远通过的闸门 —— 比没有闸门更坏，因为它买走注意力（见 `hooks/pre-commit` 第 9–14 行）。
+</details>
+
+<details>
+<summary><b>它真的有效果吗？有对照评测吗？</b></summary>
+
+没有对照基准或对照组 —— 本仓库是个案记录，`docs/01` 自己也这么写。机制层面：L2 钩子有喂靶测试（`tests/test_precommit_hook.py`），安装器装卸逐字节往返（`tests/test_installer_roundtrip.py`），`selfcheck` 覆盖结构、漂移与 version/tag/CHANGELOG。agent 读了 L1 块之后是否更常遵守准则，取决于宿主与模型，本仓库并未确立。一次单主机探索性检查（2027-01-01；3 个脚本化任务 × 2 组 × 2 次重复，该机默认模型，隔离配置）12 次运行通过 11 次：两个脚本化代码任务两组都是 2/2，仓库洁净任务无块组 1/2、英文块组 2/2 —— 这是 n=1 的信号，不是效果度量。同一次检查也确认了 token 成本（见上文「成本」）。
+</details>
+
+<details>
+<summary><b>git 报 cannot spawn .git/hooks/pre-commit —— 怎么办？</b></summary>
+
+钩子文件损坏或没有可执行权限。删掉 `.git/hooks/pre-commit` 再运行 `install/core.py install --agent <agent> --apply`（或先跑 `install/core.py status` 看状态）。如果那里原本是别的钩子，安装器会拒绝覆盖并打印该路径。
 </details>
 
 ---
@@ -551,7 +590,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 # Agent 協作的失效模式與機制建設
 
 
-**生命週期：** 活躍維護 —— 帶版本發布；目前 `v1.5.4`。**名稱說明：** `hoh-lun-ong-gow` 是專案最初建立時的倉庫名稱（slug）；專案本身叫 **agent-lessons**。
+**生命週期：** 活躍維護 —— 帶版本發布；目前 `v1.6.0`。**名稱說明：** `hoh-lun-ong-gow` 是專案最初建立時的倉庫名稱（slug）；專案本身叫 **agent-lessons**。
 
 **同一作者的其他倉庫**（四個已凍結的研究發布與一個封存的遺留快照，各有自己的範圍與主張）：見 https://github.com/ON9z?tab=repositories。
 
@@ -594,7 +633,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 | [`hooks/pre-commit`](hooks/pre-commit) | 可移植的 L2 閘門：攔截憑證樣式字串、絕對家目錄路徑、>5 MB 大檔案、不成對的區塊標記；印出準則清單 | 想要一道能說「不」的閘門 |
 | [`tools/`](tools/) | `leak_scan.py`（工作區 + 全歷史 + 提交資訊）與 `check_lang_backticks.py`（簡繁程式碼 span 一致） | 想發布前自檢 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | 鉤子的餵靶測試：已知壞樣本必須被攔，逃生口必須可用 | 改了鉤子 |
-| [`CHANGELOG.md`](CHANGELOG.md) | **逐版本的變更記錄** —— 用自己的話講清失效模式、背後的實測、如何被驗證。目前 `v1.5.4`。 | 想看某條準則背後的證據 |
+| [`CHANGELOG.md`](CHANGELOG.md) | **逐版本的變更記錄** —— 用自己的話講清失效模式、背後的實測、如何被驗證。目前 `v1.6.0`。 | 想看某條準則背後的證據 |
 
 **L0–L4 分層**（`docs/03` 的設計分層）：L0 文字層（README/文件，靠模型或人自覺讀）、L1 專案檔案層（在 `AGENTS.md` / `CLAUDE.md` 之類檔案裡的標記塊）、L2 提交鉤子層（機器強制、能攔住提交）、L3 會話鉤子層（注入提醒）、L4 外部排程層（CI 或計畫任務告警）。安裝器寫 L0 + L1 + L2 並逐層報告；L3/L4 目前只是設計目標。
 
@@ -660,18 +699,22 @@ install\install.cmd install --agent claude --apply
 powershell -ExecutionPolicy Bypass -File install\install.ps1 status
 powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --apply
 ```
-`--agent` 支援 `claude` / `codex` / `cursor` / `generic`。`--lang` 選擇注入區塊的語言：`zh`（首次安裝預設）或 `en`；**不給則沿用區塊裡已記錄的語言**（`--teams` 同理）。`--target <dir>` 指定專案根目錄：它只移動 `cursor`/`generic` 的目標檔與 L2 鉤子；`claude`/`codex` 總是寫各自的用戶級檔案。
+`--agent` 支援 `claude` / `codex` / `gemini` / `cursor` / `copilot` / `generic`。`--lang` 選擇注入區塊的語言：`zh`（首次安裝預設）或 `en`；**不給則沿用區塊裡已記錄的語言**（`--teams` 同理）。`--scope user`（`claude` / `codex` / `gemini` 的預設）寫用戶級檔案；`--scope project` 寫 `--target` 下的專案檔案。`--target <dir>` 同時決定 L2 提交鉤子裝到哪裡：請傳你自己的專案目錄，否則在本克隆倉庫裡執行會把鉤子裝進本倉庫（目標為本倉庫時安裝器會印出警告）。`--non-interactive` 供腳本與 CI 跳過首次安裝提問。
+
+**下載的是 ZIP 而不是 clone？** 解壓後同樣執行這些指令（`sh install/install.sh ...`、`install.cmd` 或 `install.ps1`）。L1 區塊照常安裝。ZIP 裡沒有 `.git`，所以 L2 鉤子會跳過（安裝器會明說）；要在本倉庫裡用 L2 就改用 `git clone`，或者用 `--target` 指向你自己的 git 專案。**自動化環境**請把 `CLAUDE_CONFIG_DIR` / `CODEX_HOME` 指到臨時目錄，避免測試動到真實設定；Windows 上 `Path.home()` 讀的是 `USERPROFILE`，不是 `HOME`。
 
 ### `--agent` 會改哪些檔案
 
 | `--agent` | 目標檔案 | 說明 |
 |---|---|---|
-| `claude` | `~/.claude/CLAUDE.md`（或 `$CLAUDE_CONFIG_DIR/CLAUDE.md`） | 用戶級：該用戶的所有專案 |
-| `codex` | `~/.codex/AGENTS.md`（或 `$CODEX_HOME/AGENTS.md`） | 用戶級：所有 Codex 專案 |
-| `cursor` | `<target>/AGENTS.md`（`--target` 預設目前目錄） | 專案級 |
-| `generic` | `<target>/AGENTS.md`（傳 `--target <dir>`） | 專案級；任何會讀根目錄檔案的 Agent |
+| `claude` | 用戶 `~/.claude/CLAUDE.md`（或 `$CLAUDE_CONFIG_DIR/CLAUDE.md`）；專案 `<target>/CLAUDE.md` | 預設用戶級；`--scope project` 寫專案檔案。沒有 CLAUDE.md 時 Claude Code 也讀專案 `AGENTS.md` |
+| `codex` | 用戶 `~/.codex/AGENTS.md`（或 `$CODEX_HOME/AGENTS.md`）；專案 `<target>/AGENTS.md` | 預設用戶級；`--scope project` 寫專案檔案 |
+| `gemini` | 用戶 `~/.gemini/GEMINI.md`；專案 `<target>/GEMINI.md` | 預設用戶級；`--scope project` 寫專案檔案（Gemini CLI） |
+| `cursor` | `<target>/AGENTS.md`（`--target` 預設目前目錄） | 專案級；Cursor 也讀根目錄 AGENTS.md |
+| `copilot` | `<target>/.github/copilot-instructions.md` | 專案級；覆蓋讀倉庫級指令的 GitHub Copilot 入口 |
+| `generic` | `<target>/AGENTS.md`（傳 `--target <dir>`） | 專案級；任何會讀根目錄 AGENTS.md 的 Agent（Codex、沒有 CLAUDE.md 的 Claude Code、Cursor、Cline、Windsurf、Copilot 代理入口） |
 
-L2 鉤子裝到 `<target>/.git/hooks/pre-commit`（除非給 `--no-git-hook`；它拒絕覆蓋不是自己裝的鉤子）。
+L2 鉤子裝到 `<target>/.git/hooks/pre-commit`（除非給 `--no-git-hook`；它拒絕覆蓋不是自己裝的鉤子）。上表路徑依據各家官方文件（連結見 `docs/03`）；Aider 不做目標，因為它需要在自己的設定裡 `--read CONVENTIONS.md`。
 
 **⇒ 裝完先驗證安裝本身**（全程不連網；工具在任何區域設定下都輸出中文，全部通過時退出碼 0）：
 
@@ -691,9 +734,13 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
 | **裝哪幾層** | 目前安裝器寫 L0 文字 + L1 區塊 + L2 git 鉤子（見 `docs/03` §4），**逐層回報裝上了還是沒有**（例如目標不在 git 倉庫裡就沒有 L2）。L3/L4 是設計目標，尚未偵測。 |
 | **提交鉤子** | 預設裝（它只寫進 `.git/hooks/`，本機、可逆）。它是**唯一不依賴宿主、又能真的說「不」**的一層。 |
 
+**成本（2027-01-01 實測）。** 注入區塊由宿主每會話載入一次，不是每輪都載入：中文（`zh`）4,606 字元 / 約 3.1k tokens，英文（`en`）10,897 字元 / 約 2.9k tokens（Qwen2.5 BPE 代理計數）；本機真實 Claude Code 呼叫（隔離設定、其預設模型）顯示 `zh` 區塊增加 +2,854 input tokens。L2 鉤子不增加模型 token；一次乾淨提交會印出 32 行清單（2,353 位元組，agent 若讀取 commit 輸出約 600 tokens）——設 `AGENT_LESSONS_QUIET=1` 可只保留短摘要與攔截訊息。本 README 與 `docs/` 不會被自動載入。
+
+**證據基礎。** 準則 01–19 大多對應 `docs/01` 的失效模式條目；較後的準則（20–32）由機制推導而來 —— 其證據是 `docs/02`、`tests/` 與 `selfcheck` 裡的論證、反例與自測，而不是 `docs/01` 裡另有一條事故記錄。
+
 ## 前置與**不依賴**
 
-**前置只有一條：`git`**（用於 L2 提交鉤子）。Python 3.8+ 僅安裝器需要，**全程不連網**。
+**前置：** 執行安裝器需要 Python 3.8+；`git` 只在安裝 L2 提交鉤子時需要。**全程不連網**。
 
 **明確不依賴**（這一欄比上面那欄重要）：
 
@@ -746,7 +793,7 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
 <details>
 <summary><b>支援哪些 Agent？</b></summary>
 
-`claude`、`codex`、`cursor` 與 `generic`（任何會讀根目錄 `AGENTS.md` 的專案）。純 API 迴圈只能拿到 L0 文字（本 README 與 `docs/`）和 L2 提交鉤子。
+`claude`、`codex`、`gemini`、`cursor`、`copilot` 與 `generic`（任何會讀根目錄 `AGENTS.md` 的專案）。純 API 迴圈只能拿到 L0 文字（本 README 與 `docs/`）和 L2 提交鉤子。
 </details>
 
 <details>
@@ -764,13 +811,25 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
 <details>
 <summary><b>鉤子攔了我的提交 —— 怎麼辦？</b></summary>
 
-修那一行，或在該行加 `agent-lessons:allow`，或用 `git commit --no-verify`，或設 `AGENT_LESSONS_STRICT=0` 讓它只警告不攔。鉤子只攔真正可檢測的東西（憑證、絕對家目錄路徑、>5 MB 大檔案、不成對標記）；其餘準則以清單形式印出。
+修那一行，或在該行加 `agent-lessons:allow`，或用 `git commit --no-verify`，或設 `AGENT_LESSONS_STRICT=0` 讓它只警告不攔。行內 `agent-lessons:allow` 只對家目錄路徑檢查生效——對憑證樣式永不生效；`AGENT_LESSONS_QUIET=1` 只壓清單（攔截與錯誤照舊印出）。鉤子只攔真正可檢測的東西（憑證、絕對家目錄路徑、>5 MB 大檔案、不成對標記）；其餘準則以清單形式印出。
 </details>
 
 <details>
 <summary><b>為什麼鉤子不檢查全部 32 條準則？</b></summary>
 
 多數工程準則無法機器檢查（「你的斷言雙向夾逼了嗎？」無法從 diff 裡檢測）。假裝檢查它們的鉤子會是一道永遠通過的閘門 —— 比沒有閘門更壞，因為它買走注意力（見 `hooks/pre-commit` 第 9–14 行）。
+</details>
+
+<details>
+<summary><b>它真的有效果嗎？有對照評測嗎？</b></summary>
+
+沒有對照基準或對照組 —— 本倉庫是個案記錄，`docs/01` 自己也這麼寫。機制層面：L2 鉤子有餵靶測試（`tests/test_precommit_hook.py`），安裝器裝卸逐位元組往返（`tests/test_installer_roundtrip.py`），`selfcheck` 覆蓋結構、漂移與 version/tag/CHANGELOG。agent 讀了 L1 區塊之後是否更常遵守準則，取決於宿主與模型，本倉庫並未確立。一次單主機探索性檢查（2027-01-01；3 個腳本化任務 × 2 組 × 2 次重複，該機預設模型，隔離設定）12 次執行通過 11 次：兩個腳本化程式碼任務兩組都是 2/2，倉庫潔淨任務無區塊組 1/2、英文區塊組 2/2 —— 這是 n=1 的訊號，不是效果度量。同一次檢查也確認了 token 成本（見上文「成本」）。
+</details>
+
+<details>
+<summary><b>git 報 cannot spawn .git/hooks/pre-commit —— 怎麼辦？</b></summary>
+
+鉤子檔案損壞或沒有可執行權限。刪掉 `.git/hooks/pre-commit` 再執行 `install/core.py install --agent <agent> --apply`（或先跑 `install/core.py status` 看狀態）。如果那裡原本是別的鉤子，安裝器會拒絕覆蓋並印出該路徑。
 </details>
 
 ---
@@ -805,7 +864,7 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
 # エージェント協働における失敗モードとメカニズム構築
 
 
-**ライフサイクル：** アクティブ —— バージョン付きリリースを継続。現在 `v1.5.4`。**名前について：** `hoh-lun-ong-gow` はプロジェクト作成当初のリポジトリ名（slug）で、プロジェクト名は **agent-lessons** です。
+**ライフサイクル：** アクティブ —— バージョン付きリリースを継続。現在 `v1.6.0`。**名前について：** `hoh-lun-ong-gow` はプロジェクト作成当初のリポジトリ名（slug）で、プロジェクト名は **agent-lessons** です。
 
 **同著者による他のリポジトリ**（凍結済みの研究リリース 4 件とアーカイブ済み旧スナップショット 1 件。それぞれ範囲と主張が独立しています）：https://github.com/ON9z?tab=repositories を参照。
 
@@ -848,7 +907,7 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
 | [`hooks/pre-commit`](hooks/pre-commit) | ポータブルな L2 ゲート：資格情報らしき文字列、絶対ホームパス、>5 MB の大きなファイル、対応の取れないブロックマーカーをブロックし、ガイドラインのチェックリストを表示します | 「いや」と言えるゲートが欲しい人 |
 | [`tools/`](tools/) | `leak_scan.py`（作業ツリー + 全履歴 + コミットメッセージ）と `check_lang_backticks.py`（簡体字と繁体字のコード span の一致） | 公開前に確認したい人 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | フックの餌テスト：既知の悪いサンプルは必ずブロックされ、エスケープハッチは必ず動く | フックを変更した人 |
-| [`CHANGELOG.md`](CHANGELOG.md) | **バージョンごとの変更履歴** —— 失敗モードを自分の言葉で、背後の計測と検証方法とともに記録。現在 `v1.5.4`。 | ガイドラインの根拠を知りたい人 |
+| [`CHANGELOG.md`](CHANGELOG.md) | **バージョンごとの変更履歴** —— 失敗モードを自分の言葉で、背後の計測と検証方法とともに記録。現在 `v1.6.0`。 | ガイドラインの根拠を知りたい人 |
 
 **L0–L4 の層**（`docs/03` の設計層）：L0 テキスト層（README/ドキュメント。モデルまたは人の良心に頼る）、L1 プロジェクトファイル層（`AGENTS.md` / `CLAUDE.md` などのマーク付きブロック）、L2 コミットフック層（機械的に強制しコミットを止められる）、L3 セッションフック層（リマインダーを注入）、L4 外部スケジュール層（CI や定期タスクで通知）。インストーラーは L0 + L1 + L2 を書き、層ごとに報告します。L3/L4 は現時点では設計目標です。
 
@@ -913,18 +972,22 @@ install\install.cmd install --agent claude --apply
 powershell -ExecutionPolicy Bypass -File install\install.ps1 status
 powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --apply
 ```
-`--agent` は `claude` / `codex` / `cursor` / `generic` を受け付けます。`--lang` は注入ブロックの言語を選びます：`zh`（初回インストール時の既定）または `en`。**省略すると、ブロックにすでに記録されている言語を引き継ぎます**（`--teams` も同様）。`--target <dir>` はプロジェクトのルートを指定します：動くのは `cursor`/`generic` の対象ファイルと L2 フックだけです。`claude`/`codex` は常にそれぞれのユーザー単位のファイルに書きます。
+`--agent` は `claude` / `codex` / `gemini` / `cursor` / `copilot` / `generic` を受け付けます。`--lang` は注入ブロックの言語を選びます：`zh`（初回インストール時の既定）または `en`。**省略すると、ブロックにすでに記録されている言語を引き継ぎます**（`--teams` も同様）。`--scope user`（`claude` / `codex` / `gemini` の既定）はユーザー単位のファイルに書き、`--scope project` は `--target` 下のプロジェクトファイルに書きます。`--target <dir>` は L2 コミットフックの入れ先も決めます：自分のプロジェクトのディレクトリを渡してください。このクローンしたリポジトリで実行すると、フックはこのクローンに入ります（対象がこのリポジトリ自身のときインストーラーが警告を出します）。`--non-interactive` はスクリプトや CI で初回インストールの質問を飛ばします。
+
+**ZIP をダウンロードした場合（clone ではない）** 解凍して同じコマンド（`sh install/install.sh ...`、`install.cmd`、`install.ps1`）を実行します。L1 ブロックは通常どおり入ります。ZIP には `.git` がないため L2 フックはスキップされます（インストーラーがその旨を表示します）。このリポジトリ内で L2 も使うなら `git clone` を、あるいは `--target` で自分の git プロジェクトを指定してください。**自動化環境**では `CLAUDE_CONFIG_DIR` / `CODEX_HOME` を一時ディレクトリに向け、実際の設定に触れないようにしてください。Windows では `Path.home()` は `HOME` ではなく `USERPROFILE` を読みます。
 
 ### `--agent` が編集するファイル
 
 | `--agent` | 対象ファイル | 備考 |
 |---|---|---|
-| `claude` | `~/.claude/CLAUDE.md`（または `$CLAUDE_CONFIG_DIR/CLAUDE.md`） | ユーザー単位：このユーザーの全プロジェクト |
-| `codex` | `~/.codex/AGENTS.md`（または `$CODEX_HOME/AGENTS.md`） | ユーザー単位：すべての Codex プロジェクト |
-| `cursor` | `<target>/AGENTS.md`（`--target` の既定は現在のディレクトリ） | プロジェクト単位 |
-| `generic` | `<target>/AGENTS.md`（`--target <dir>` を渡す） | プロジェクト単位。ルートのファイルを読むエージェントなら何でも |
+| `claude` | ユーザー `~/.claude/CLAUDE.md`（または `$CLAUDE_CONFIG_DIR/CLAUDE.md`）、プロジェクト `<target>/CLAUDE.md` | 既定はユーザー単位。`--scope project` でプロジェクトファイルへ。CLAUDE.md がないとき Claude Code はプロジェクトの `AGENTS.md` も読みます |
+| `codex` | ユーザー `~/.codex/AGENTS.md`（または `$CODEX_HOME/AGENTS.md`）、プロジェクト `<target>/AGENTS.md` | 既定はユーザー単位。`--scope project` でプロジェクトファイルへ |
+| `gemini` | ユーザー `~/.gemini/GEMINI.md`、プロジェクト `<target>/GEMINI.md` | 既定はユーザー単位。`--scope project` でプロジェクトファイルへ（Gemini CLI） |
+| `cursor` | `<target>/AGENTS.md`（`--target` の既定は現在のディレクトリ） | プロジェクト単位。Cursor はルートの AGENTS.md も読みます |
+| `copilot` | `<target>/.github/copilot-instructions.md` | プロジェクト単位。リポジトリ全体の指示を読む GitHub Copilot の面をカバー |
+| `generic` | `<target>/AGENTS.md`（`--target <dir>` を渡す） | プロジェクト単位。ルートの AGENTS.md を読むエージェントなら何でも（Codex、CLAUDE.md のない Claude Code、Cursor、Cline、Windsurf、Copilot のエージェント面） |
 
-L2 フックは `--no-git-hook` を付けない限り `<target>/.git/hooks/pre-commit` に入ります（自分が入れたものではないフックは上書きしません）。
+L2 フックは `--no-git-hook` を付けない限り `<target>/.git/hooks/pre-commit` に入ります（自分が入れたものではないフックは上書きしません）。上のパスは各エージェントの公式ドキュメントに基づきます（リンクは `docs/03`）。Aider は自分の設定で `--read CONVENTIONS.md` が必要なため対象外です。
 
 **⇒ インストールの後は、インストール自体を検証する**（ネットワーク不要。ツールはどのロケールでも中国語で出力し、全チェック通過で終了コード 0）：
 
@@ -944,9 +1007,13 @@ python -X utf8 tools/leak_scan.py               # 作業ツリー + 全履歴 + 
 | **入れる層** | 現在のインストーラーは L0 テキスト + L1 ブロック + L2 git フックを書きます（`docs/03` §4 参照）。**層ごとに入った／入らなかったを報告します**（例：対象が git リポジトリでなければ L2 なし）。L3/L4 は設計目標で、まだプローブしません。 |
 | **コミットフック** | 既定で入ります（`.git/hooks/` に書くだけで、ローカル・可逆）。**ホストに依存せず、本当に「いや」と言える唯一の層**です。 |
 
+**コスト（2027-01-01 実測）。** 注入ブロックはホストがセッションごとに 1 回読み込みます（毎ターンではありません）：中国語（`zh`）は 4,606 文字・約 3.1k tokens、英語（`en`）は 10,897 文字・約 2.9k tokens（Qwen2.5 BPE による代理計数）。このマシンでの実際の Claude Code 呼び出し（隔離設定・その既定モデル）では `zh` ブロックで +2,854 input tokens でした。L2 フックはモデルの token を増やしません。クリーンなコミットでは 32 行のチェックリストを表示します（2,353 バイト、エージェントがコミット出力を読むなら約 600 tokens）。`AGENT_LESSONS_QUIET=1` で短い要約とブロックメッセージだけにできます。この README と `docs/` は自動では読み込まれません。
+
+**根拠の範囲。** ガイドライン 01–19 は主に `docs/01` の失敗モード項目で裏づけられています。後半のガイドライン（20–32）はメカニズムからの導出で、根拠は `docs/02`・`tests/`・`selfcheck` の議論・反例・自己テストであり、`docs/01` に別の事故記録があるわけではありません。
+
 ## 前提と**依存しないもの**
 
-**前提はただ 1 つ：`git`**（L2 コミットフックに使います）。Python 3.8+ はインストーラーだけが必要で、**すべてオフラインで動きます**。
+**前提：** インストーラーの実行に Python 3.8+、L2 コミットフックにだけ `git` が必要です。**すべてオフラインで動きます**。
 
 **明示的に依存しないもの**（こちらの列のほうが大事です）：
 
@@ -995,7 +1062,7 @@ python -X utf8 tools/leak_scan.py               # 作業ツリー + 全履歴 + 
 <details>
 <summary><b>どのエージェントに対応していますか？</b></summary>
 
-`claude`、`codex`、`cursor`、`generic`（ルートの `AGENTS.md` を読むプロジェクトなら何でも）。素の API ループが受け取れるのは L0 のテキスト（この README と `docs/`）と L2 のコミットフックだけです。
+`claude`、`codex`、`gemini`、`cursor`、`copilot`、`generic`（ルートの `AGENTS.md` を読むプロジェクトなら何でも）。素の API ループが受け取れるのは L0 のテキスト（この README と `docs/`）と L2 のコミットフックだけです。
 </details>
 
 <details>
@@ -1013,13 +1080,25 @@ python -X utf8 tools/leak_scan.py               # 作業ツリー + 全履歴 + 
 <details>
 <summary><b>フックにコミットを止められました —— どうすれば？</b></summary>
 
-その行を直す、その行に `agent-lessons:allow` を付ける、`git commit --no-verify` を使う、または `AGENT_LESSONS_STRICT=0` を設定して警告だけにする、のいずれかです。フックがブロックするのは本当に検出できるもの（資格情報、絶対ホームパス、>5 MB のファイル、対応の取れないマーカー）だけで、残りのルールはチェックリストとして表示されます。
+その行を直す、その行に `agent-lessons:allow` を付ける、`git commit --no-verify` を使う、または `AGENT_LESSONS_STRICT=0` を設定して警告だけにする、のいずれかです。行内の `agent-lessons:allow` が効くのはホームパス検査だけで、資格情報の形には決して効きません。`AGENT_LESSONS_QUIET=1` はチェックリストだけを抑えます（ブロックとエラーは表示されます）。フックがブロックするのは本当に検出できるもの（資格情報、絶対ホームパス、>5 MB のファイル、対応の取れないマーカー）だけで、残りのルールはチェックリストとして表示されます。
 </details>
 
 <details>
 <summary><b>なぜフックは 32 条すべてをチェックしないのですか？</b></summary>
 
 ほとんどのエンジニアリングガイドラインは機械的にチェックできません（「あなたのアサーションは両側を挟んでいますか？」は diff からは検出できない）。チェックするふりをするフックは常に通るゲートになり、ゲートがないより悪いです —— 注意を買い取ってしまうからです（`hooks/pre-commit` の 9–14 行を参照）。
+</details>
+
+<details>
+<summary><b>実際に効果はありますか？ 対照評価はありますか？</b></summary>
+
+対照ベンチマークも対照群もありません —— 本リポジトリは事例集であり、`docs/01` もそう書いています。仕組みの面では、L2 フックは餌テスト済み（`tests/test_precommit_hook.py`）、インストーラーの往復はバイト単位（`tests/test_installer_roundtrip.py`）、`selfcheck` が構造・ドリフト・version/tag/CHANGELOG を確認します。エージェントが L1 ブロックを読んだ後により多く準拠するかはホストとモデルに依存し、ここでは確立していません。1 ホストでの探索的チェック（2027-01-01、3 種のスクリプト化タスク × 2 アーム × 2 回反復、そのマシンの既定モデル、隔離設定）は 12 回中 11 回合格しました：スクリプト化コードの 2 タスクは両アームとも 2/2、リポジトリを元の状態に戻すタスクはブロックなし 1/2 対 英語ブロック 2/2 —— n=1 のシグナルで、効果の測定ではありません。同じチェックで token コストも確認しました（上の「コスト」参照）。
+</details>
+
+<details>
+<summary><b>git が cannot spawn .git/hooks/pre-commit と言う —— どうする？</b></summary>
+
+フックファイルが壊れているか実行可能ではありません。`.git/hooks/pre-commit` を削除し、`install/core.py install --agent <agent> --apply` を再実行してください（`install/core.py status` で状態を確認できます）。そこに別のフックがある場合、インストーラーは上書きを拒否し、そのパスを表示します。
 </details>
 
 ---

@@ -23,8 +23,13 @@
 #
 # ESCAPE HATCHES (both intentional, both yours to use)
 #   * `git commit --no-verify`                     -- skip everything
-#   * add `agent-lessons:allow` on the offending line  -- skip that line
+#   * add `agent-lessons:allow` on the offending line  -- skip that line for the home-path check only;
+#                                                    NEVER honoured for credential-shaped strings
 #   * AGENT_LESSONS_STRICT=0                       -- print, never block
+#   * AGENT_LESSONS_QUIET=1                        -- skip the 32-line checklist (blocks/errors still print)
+#
+# If git says `cannot spawn .git/hooks/pre-commit` the hook file is damaged or not executable:
+#   delete .git/hooks/pre-commit and re-run `install/core.py install --agent <agent> --apply`.
 #
 # INSTALL (the installer does this for you):
 #   cp hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
@@ -41,9 +46,13 @@ staged_files() {
   git -c core.quotepath=false diff --cached --name-only --diff-filter=ACM 2>/dev/null
 }
 
-# Staged *added* lines, as `path<TAB>lineno<TAB>text`, minus allow-listed lines.
+# Staged *added* lines, as `path<TAB>lineno<TAB>text`.
+# $1=1 (default): honour `agent-lessons:allow` on the line; $1=0: ignore it
+# (credential-shaped strings are NEVER excused by an inline marker -- an agent
+#  can add the marker too, see guideline 11 / 21).
 staged_added_lines() {
-  git -c core.quotepath=false diff --cached -U0 2>/dev/null | awk -v allow="$ALLOW" '
+  _honor="${1:-1}"
+  git -c core.quotepath=false diff --cached -U0 2>/dev/null | awk -v allow="$ALLOW" -v honor="$_honor" '
     /^\+\+\+ / { f=$0; sub(/^\+\+\+ /,"",f); sub(/^b\//,"",f); sub(/\t$/,"",f); ln=0; next }
     /^@@/ {
       # @@ -a,b +c,d @@  -> c is the new-file start
@@ -52,7 +61,7 @@ staged_added_lines() {
     /^\+/ {
       if (f != "" && f != "/dev/null") {
         t = substr($0, 2)
-        if (index(t, allow) == 0) print f "\t" ln "\t" t
+        if (honor == "0" || index(t, allow) == 0) print f "\t" ln "\t" t
       }
       ln++; next
     }
@@ -65,23 +74,27 @@ report() { problems=$((problems + 1)); printf '  [!] %s\n' "$1"; }
 echo "== agent-lessons pre-commit =="
 
 # ---------------------------------------------------------------- 1. credentials
-CRED_RE='(sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(api[_-]?key|apikey|secret|password|passwd|token)[[:space:]]*[:=][[:space:]]*["'"'"']?[A-Za-z0-9/+=_-]{12,})'
-hits=$(staged_added_lines | grep -Eic "$CRED_RE" || true)
+CRED_RE='(sk-[A-Za-z0-9_-]{16,}|sk-proj-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(api[_-]?key|apikey|secret|password|passwd|token|access[_-]?key|secret[_-]?access[_-]?key|client[_-]?secret|refresh[_-]?token|auth[_-]?token)[[:space:]]*[:=][[:space:]]*["'"'"']?[A-Za-z0-9/+=_-]{12,})'
+# ⚠ allow markers are NOT honoured for credentials (staged_added_lines 0): anyone/any agent
+#   can append the marker; an exemption that the guarded party can write is not a boundary (guideline 21).
+hits=$(staged_added_lines 0 | grep -Eic "$CRED_RE" || true)
 if [ "${hits:-0}" -gt 0 ]; then
   echo "  credential-shaped strings in the staged diff:"
-  staged_added_lines | grep -Ein "$CRED_RE" | head -5 | sed 's/^/      /' | cut -c1-140
-  report "credentials ($hits line(s)) -- a commit message and history are PERMANENT; remove the value, do not just delete the line later."
+  staged_added_lines 0 | grep -Ein "$CRED_RE" | head -5 | sed 's/^/      /' | cut -c1-140
+  report "credentials ($hits line(s)) -- a commit message and history are PERMANENT; remove the value, do not just delete the line later. (agent-lessons:allow does NOT exempt credentials.)"
+  echo "      → why: secrets in a commit and its history are permanent (docs/03 §3). Related guideline: [04] explicit paths only / [08] write unverified as unverified."
 fi
 
 # ---------------------------------------------------------------- 2. home paths
 # NOTE: this hook must not match its own patterns, and must allow docs that *talk*
 # about such paths. The allow-comment exists for exactly that.
 HOME_RE='([A-Za-z]:\\Users\\[A-Za-z0-9._-]+|/home/[A-Za-z0-9._-]+/|/Users/[A-Za-z0-9._-]+/)'
-hits=$(staged_added_lines | grep -Eic "$HOME_RE" || true)
+hits=$(staged_added_lines 1 | grep -Eic "$HOME_RE" || true)
 if [ "${hits:-0}" -gt 0 ]; then
   echo "  absolute home paths in the staged diff:"
-  staged_added_lines | grep -Ein "$HOME_RE" | head -5 | sed 's/^/      /' | cut -c1-140
+  staged_added_lines 1 | grep -Ein "$HOME_RE" | head -5 | sed 's/^/      /' | cut -c1-140
   report "absolute home paths ($hits line(s)) -- these identify a machine/account and break on other systems."
+  echo "      → fix: use ~ or a relative path; if the path is only documentation, append 'agent-lessons:allow' to that line. See docs/02."
 fi
 
 # ---------------------------------------------------------------- 3. big files
@@ -93,6 +106,7 @@ big=$(staged_files | while IFS= read -r f; do
 if [ -n "$big" ]; then
   echo "  files larger than ${SIZE_LIMIT_KB} KB:"; printf '%s\n' "$big"
   report "large files -- generated artifacts, data, or binaries usually should not be committed."
+  echo "      → related guideline: [31] output must not enter its own scan (generated output stays out of the repo)."
 fi
 
 # ---------------------------------------------------------------- 4. markers
@@ -113,6 +127,7 @@ EOF
 if [ -n "$bad" ]; then
   echo "  unmatched agent-lessons markers:"; printf '%b' "$bad"
   report "unmatched block markers -- run: install/core.py status"
+  echo "      → related guideline: [09] wired != seen (check that the block is actually in the file you read)."
 fi
 
 # ------------------------------------------------- 5. repo self-check (capability-detected)
@@ -156,6 +171,7 @@ if [ -f "$SELFCHECK" ]; then
 fi
 
 # ---------------------------------------------------------------- checklist
+if [ "${AGENT_LESSONS_QUIET:-0}" != "1" ]; then
 echo
 echo "  Before you push this out, the guidelines this repo is built on:"
 for t in \
@@ -194,6 +210,9 @@ for t in \
   echo "      - $t"
 done
 echo
+else
+  echo "  [quiet] guideline checklist suppressed (AGENT_LESSONS_QUIET=1); blocks and errors still print."
+fi
 
 if [ "$problems" -gt 0 ]; then
   if [ "$STRICT" = "1" ]; then

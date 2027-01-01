@@ -87,6 +87,13 @@ BLOCK_CASES = [
     # ⚠ 1.5.4：非 ASCII 文件名 —— 旧钩子没带 `-c core.quotepath=false`，git 输出 C-转义路径
     #   （"b/\344\270\255..."），`[ -f "$f" ]` 为假 ⇒ 标记检查/大文件检查静默跳过
     ("中文文件名：标记不成对", {"中文标记.md": "# t\n<!-- agent-lessons:BEGIN v1.0.0 -->\nx\n"}),
+    # ⚠ 1.6.0（体验者报告 P1-1）：带后缀键名（aws_secret_access_key）旧正则漏放；逐一喂靶
+    ("凭据样式：aws_secret_access_key", {"a.txt": "aws_secret_access_key = " + "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY\n"}),
+    ("凭据样式：github_pat_", {"a.txt": "github_pat_" + "A" * 24 + "\n"}),
+    ("凭据样式：Slack xoxb", {"a.txt": "xoxb-" + "1234567890-abcdefghijklmnop\n"}),
+    ("凭据样式：Google AIza", {"a.txt": "AIza" + "A" * 35 + "\n"}),
+    # 1.6.0（P1-2）：allow 标记对凭据类永不生效
+    ("凭据样式：带 agent-lessons:allow 仍拦", {"a.txt": "aws_secret_access_key = " + "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" + " <!-- agent-lessons:allow -->\n"}),
 ]
 
 # ── 不该被拦下的（must pass）────────────────────────────────────────────────
@@ -167,6 +174,27 @@ def main() -> int:
         rc, _ = _git(repo, "commit", "-m", "t", "--no-verify").returncode, ""
         print(f"  {'[OK]' if rc == 0 else '[!!]'} --no-verify 可绕过   rc={rc}")
         bad += 0 if rc == 0 else 1
+
+        # ⚠ 1.6.0：AGENT_LESSONS_QUIET=1 只压 32 行 checklist；拦截与留痕照旧，默认输出照旧。
+        repo = _fresh_repo(tmp)
+        rc_def, out_def = _commit(repo, {"a.txt": "hello\n"})
+        ok_def = rc_def == 0 and "Before you push this out" in out_def and "== ok ==" in out_def
+        bad += 0 if ok_def else 1
+        print(f"  {'[OK]' if ok_def else '[!!]'} 默认输出含 32 条清单   rc={rc_def}")
+
+        repo = _fresh_repo(tmp)
+        rc_q, out_q = _commit(repo, {"a.txt": "hello\n"}, env={"AGENT_LESSONS_QUIET": "1"})
+        ok_q = (rc_q == 0 and "Before you push this out" not in out_q and "      - 01 " not in out_q
+                and "== ok ==" in out_q and "[quiet]" in out_q)
+        bad += 0 if ok_q else 1
+        print(f"  {'[OK]' if ok_q else '[!!]'} QUIET=1 干净提交：无清单、仍打印 ok   rc={rc_q}")
+
+        repo = _fresh_repo(tmp)
+        rc_qb, out_qb = _commit(repo, {"a.txt": "token=sk-" + "abcdefghijklmnopqrstuvwx" + "\n"},
+                                env={"AGENT_LESSONS_QUIET": "1"})
+        ok_qb = rc_qb != 0 and "BLOCKED" in out_qb and "Before you push this out" not in out_qb
+        bad += 0 if ok_qb else 1
+        print(f"  {'[OK]' if ok_qb else '[!!]'} QUIET=1 坏样本：仍被拦且打印 BLOCKED   rc={rc_qb}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

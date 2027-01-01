@@ -44,7 +44,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "1.5.4"
+VERSION = "1.6.0"
 #   1.5.3 → 1.5.4（2027-01-01）：修三处「量到的 ≠ 写下的」/ 半句判据 / 跨平台缺陷 ——
 #   (a) `_read/_write` 改为**逐字节**读写（不再经 `read_text/write_text` 做换行翻译）
 #       ⇒ Windows 上 LF 原文件不再被悄悄翻成 CRLF；POSIX 上 CRLF 原文件也不再被改成 LF
@@ -439,22 +439,61 @@ def render_block(lang: str = "zh", teams: str = TEAMS_DEFAULT) -> str:
 
 
 # ────────────────────────────────────────────────────────────── 目标解析
-def resolve_target(agent: str, target: str | None) -> Path | None:
-    """返回要写入的文件路径。`generic` 需要一个显式目录。"""
+SCOPE_DEFAULT = {"claude": "user", "codex": "user", "gemini": "user",
+                 "cursor": "project", "copilot": "project", "generic": "project"}
+PROJECT_ONLY = {"cursor", "copilot", "generic"}
+
+
+def default_scope(agent: str) -> str:
+    return SCOPE_DEFAULT.get(agent, "project")
+
+
+def resolve_target(agent: str, target: str | None, scope: str | None = None) -> Path | None:
+    """返回要写入的文件路径。
+
+    scope: "user"（用户级）| "project"（项目级）| None（按 agent 的默认，向后兼容）。
+    路径依据（2027-01-01 核对官方文档）：
+      claude  — 用户 `~/.claude/CLAUDE.md`（或 `$CLAUDE_CONFIG_DIR`）；项目 `<target>/CLAUDE.md`
+      codex   — 用户 `~/.codex/AGENTS.md`（或 `$CODEX_HOME`）；项目 `<target>/AGENTS.md`
+      gemini  — 用户 `~/.gemini/GEMINI.md`；项目 `<target>/GEMINI.md`
+      cursor  — 项目 `<target>/AGENTS.md`
+      copilot — 项目 `<target>/.github/copilot-instructions.md`
+      generic — 项目 `<target>/AGENTS.md`
+    """
     home = Path.home()
+    sc = scope or default_scope(agent)
+    base = Path(target) if target else Path.cwd()
     if agent == "claude":
+        if sc == "project":
+            return base / "CLAUDE.md"
         return Path(os.environ.get("CLAUDE_CONFIG_DIR", home / ".claude")) / "CLAUDE.md"
     if agent == "codex":
+        if sc == "project":
+            return base / "AGENTS.md"
         return Path(os.environ.get("CODEX_HOME", home / ".codex")) / "AGENTS.md"
+    if agent == "gemini":
+        if sc == "project":
+            return base / "GEMINI.md"
+        return home / ".gemini" / "GEMINI.md"
     if agent == "cursor":
-        return (Path(target) if target else Path.cwd()) / "AGENTS.md"
+        return base / "AGENTS.md"
+    if agent == "copilot":
+        return base / ".github" / "copilot-instructions.md"
     if agent == "generic":
-        return (Path(target) if target else Path.cwd()) / "AGENTS.md"
+        return base / "AGENTS.md"
     return None
 
 
 def supported_agents() -> list[str]:
-    return ["claude", "codex", "cursor", "generic"]
+    return ["claude", "codex", "cursor", "gemini", "copilot", "generic"]
+
+
+def scope_error(agent: str, scope: str | None) -> str | None:
+    """项目级 agent 显式要 user scope ⇒ 报错；其余合法返回 None。"""
+    if scope == "user" and agent in PROJECT_ONLY:
+        return (f"{agent} 只有项目级文件（{resolve_target(agent, '.', 'project')}），"
+                f"不能用 --scope user。项目级默认 scope=project。")
+    return None
 
 
 # ────────────────────────────────────────────────────────────── L2：git 提交钩子
@@ -741,13 +780,19 @@ def _diff(old: str, new: str, name: str) -> str:
 
 
 def _write(p: Path, text: str, enc: str = "utf-8") -> None:
-    """**逐字节**写（不做换行翻译），按原编码写回；失败时清理 .tmp 再抛。"""
+    """**逐字节**写（不做换行翻译），按原编码写回；失败时清理 .tmp 再抛。
+
+    ⚠ 1.6.0：目标若是**符号链接**（stow / chezmoi / nix 等 dotfiles 管理），
+      写到链接指向的真实文件上、保留链接本身 —— 旧实现 `os.replace(tmp, p)`
+      会把链接替换成普通文件（链接断裂，dotfiles 仓库从此失联）。
+    """
     data = _encode_file(text, enc)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_suffix(p.suffix + ".tmp")
+    target = p.resolve() if p.is_symlink() else p
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(target.name + ".tmp")
     try:
         tmp.write_bytes(data)
-        os.replace(tmp, p)
+        os.replace(tmp, target)
     except Exception:
         try:
             tmp.unlink()
@@ -763,7 +808,11 @@ def _enc_err(tgt: Path) -> None:
 
 
 def cmd_install(a) -> int:
-    tgt = resolve_target(a.agent, a.target)
+    se = scope_error(a.agent, getattr(a, "scope", None))
+    if se:
+        print(f"[!!] {se}")
+        return 2
+    tgt = resolve_target(a.agent, a.target, getattr(a, "scope", None))
     if tgt is None:
         print(f"未知 agent：{a.agent}（支持：{', '.join(supported_agents())}）")
         return 2
@@ -782,7 +831,7 @@ def cmd_install(a) -> int:
     _has_block = any(k == "BEGIN" for k, _, _ in _marker_lines(old or ""))
     # 非首次 ⇒ `teams_of(old)` 读回用户上次的选择；首次 ⇒ 它返回默认值。
     _teams = _given or teams_of(old)
-    if _given is None and not _has_block and _is_tty():
+    if _given is None and not _has_block and _is_tty() and not getattr(a, "non_interactive", False):
         _teams = ask_teams()
     # ⚠ 1.5.4：`--lang` 不给 ⇒ 沿用已有块的语言（`lang_of`；首次安装默认 zh），
     #   与 teams 的「升级无损」同一条判据。此前默认值写死 zh ⇒ sync 会把英文块换回中文。
@@ -799,7 +848,7 @@ def cmd_install(a) -> int:
         return 2
     changed = new != old
     print(f"目标 : {tgt}")
-    print(f"内容 : {len(load_guidelines())} 条准则 · 块 {len(block.splitlines())} 行 · "
+    print(f"内容 : {len(load_guidelines(_lang))} 条准则 · 块 {len(block.splitlines())} 行 · "
           f"{'将改变文件' if changed else '无变化（已是最新）'}")
     if a.verbose or not a.apply:
         print("-" * 70)
@@ -810,6 +859,15 @@ def cmd_install(a) -> int:
     rc_hook = 0
     if not a.no_git_hook:
         proj = Path(a.target) if a.target else Path.cwd()
+        try:
+            _self_repo = proj.resolve() == ROOT.resolve()
+        except OSError:
+            _self_repo = False
+        if _self_repo:
+            print("-" * 70)
+            print("  [!!] L2 目标 = agent-lessons 仓库自身（当前目录/--target 就是本安装器的克隆）：")
+            print("       钩子会装进本仓库的 .git/hooks，**不会**装进你自己的项目。")
+            print("       要装进你的项目：加 --target <你的项目目录>；只想装 L1 可加 --no-git-hook。")
         print("-" * 70)
         print("L2 git 提交钩子（不依赖宿主，任何 agent 写的代码都要过这道门）：")
         rc_hook = git_hook_install(proj, a.apply)
@@ -829,7 +887,11 @@ def cmd_install(a) -> int:
 
 
 def cmd_uninstall(a) -> int:
-    tgt = resolve_target(a.agent, a.target)
+    se = scope_error(a.agent, getattr(a, "scope", None))
+    if se:
+        print(f"[!!] {se}")
+        return 2
+    tgt = resolve_target(a.agent, a.target, getattr(a, "scope", None))
     if tgt is None:
         print(f"未知 agent：{a.agent}")
         return 2
@@ -885,7 +947,8 @@ def cmd_status(a) -> int:
     rc = 0
     order, groups = [], {}
     for agent in supported_agents():
-        tgt = resolve_target(agent, a.target if agent in ("generic", "cursor") else None)
+        _sc = getattr(a, "scope", None) or default_scope(agent)
+        tgt = resolve_target(agent, a.target if _sc == "project" else None, _sc)
         if tgt is None:
             continue
         key = str(tgt)
@@ -967,7 +1030,8 @@ def cmd_report(a) -> int:
     print("## layers per agent")
     order, groups = [], {}
     for agent in supported_agents():
-        tgt = resolve_target(agent, a.target if agent in ("generic", "cursor") else None)
+        _sc = getattr(a, "scope", None) or default_scope(agent)
+        tgt = resolve_target(agent, a.target if _sc == "project" else None, _sc)
         if tgt is None:
             continue
         key = str(tgt)
@@ -1037,6 +1101,8 @@ def cmd_sync(a) -> int:
     return cmd_install(argparse.Namespace(agent=a.agent, target=a.target, lang=a.lang,
                                           apply=a.apply, verbose=a.verbose,
                                           teams=getattr(a, "teams", None),
+                                          scope=getattr(a, "scope", None),
+                                          non_interactive=getattr(a, "non_interactive", False),
                                           no_git_hook=getattr(a, "no_git_hook", False)))
 
 
@@ -1561,6 +1627,9 @@ def main() -> int:
                             "claude/codex 的 L1 永远写各自的用户级文件（--target 不改道）；默认当前目录")
         p.add_argument("--lang", default=None, choices=["zh", "en"],
                        help="注入块的语言：zh（首次默认）/ en。不给则沿用已有块的语言。")
+        p.add_argument("--scope", default=None, choices=["user", "project"],
+                       help="写入级别：claude/codex/gemini 默认 user（家目录），cursor/copilot/generic 只有 project"
+                            "（<target>/AGENTS.md、<target>/CLAUDE.md、<target>/GEMINI.md、<target>/.github/copilot-instructions.md）。")
         # ⚠ `default=None`（不是 TEAMS_DEFAULT）—— 让「没给」与「给了 ask」**可区分**：
         #   没给 ⇒ 沿用它已有的选择（升级无损）；给了 ⇒ 就用给的。
         p.add_argument("--teams", default=None, choices=list(TEAMS_POLICIES),
@@ -1571,6 +1640,8 @@ def main() -> int:
         p.add_argument("--no-git-hook", action="store_true",
                        help="不装 L2（git 提交钩子）。默认**装** —— 它是唯一"
                             "「不依赖宿主、又真的能说不」的一层，也是跨 agent 的兜底")
+        p.add_argument("--non-interactive", action="store_true",
+                       help="不问任何问题（CI/脚本/管道用）：首次安装直接取默认（teams=ask, lang=zh）")
 
     for name in ("install", "sync", "uninstall"):
         common(sub.add_parser(name))
