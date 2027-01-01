@@ -6,6 +6,17 @@ with the single source of truth being `install/core.py: VERSION`.
 
 ---
 
+## [1.6.2] — 2027-01-01
+
+Fixes from an independent review of v1.6.1.
+
+- Uninstall only removes an empty hidden parent directory (e.g. `.github/`) when the installer created it: the `dircreated=1` marker is written at install time and carried through later syncs. Pre-existing empty `.github` directories and hidden project directories are left alone.
+- README install examples pass `--scope project` with `--target`, so the example writes a project-level block and installs the hook in the same project; `--target` help text in `install/core.py` updated to match the scope rules.
+- `status --scope user` no longer lists project-only agents; test checks that a non-repository project is not labelled as the maintainer copy.
+- Versions in README BibTeX and CITATION.cff set to 1.6.2.
+
+---
+
 ## [1.6.1] — 2027-01-01
 
 Follow-up to the 2026-12-31 review of v1.6.0. Two credential-guard gaps, the status view, citation metadata, and small documentation corrections.

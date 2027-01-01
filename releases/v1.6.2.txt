@@ -1,0 +1,10 @@
+agent-lessons v1.6.2 — 2027-01-01
+=================================
+
+Fixes from an independent review of v1.6.1.
+
+- Uninstall removes an empty hidden parent directory only when the installer created it (dircreated=1).
+  Pre-existing .github directories and hidden project directories are kept.
+- README install examples use --scope project with --target; --target help text updated.
+- status --scope user skips project-only agents; developer-copy label negative-checked in tests.
+- README BibTeX and CITATION.cff set to 1.6.2.

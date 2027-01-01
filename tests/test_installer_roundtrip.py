@@ -222,7 +222,9 @@ def main() -> int:
         r_drift = run(["status", "--agent", "claude"], env_s, d)
         ok = r_ok.returncode == 0 and r_drift.returncode == 1
         bad += 0 if ok else 1
-        print(f"  {'[OK]' if ok else '[!!]'} status 退出码：一致=0，漂移=1")
+        print(f"  {'[OK]' if ok else '[!!]'} status 退出码：一致=0，漂移=1   rc_ok={r_ok.returncode} rc_drift={r_drift.returncode}")
+        if not ok:
+            print("        ok-problems:", [l for l in r_ok.stdout.splitlines() if ("不一致" in l or "[!!]" in l or "CLAUDE" in l)])
 
         # 13) 围栏里的标记示例：经命令行安装/卸载后示例仍在
         fp = d / "proj space" / "AGENTS.md"
@@ -319,6 +321,23 @@ def main() -> int:
         bad += 0 if ok else 1
         print(f"  {'[OK]' if ok else '[!!]'} copilot 卸载后 .github 目录不残留   rc={r.returncode}")
 
+        # 16a-2b) 1.6.2：用户预存的空 .github / 隐藏项目目录不得被卸载删除
+        proj_pre = d / "proj_pre"
+        (proj_pre / ".github").mkdir(parents=True)
+        r1 = run(["install", "--agent", "copilot", "--target", str(proj_pre), "--no-git-hook", "--apply"], env, d)
+        r2 = run(["uninstall", "--agent", "copilot", "--target", str(proj_pre), "--no-git-hook", "--apply"], env, d)
+        ok = r1.returncode == 0 and r2.returncode == 0 and (proj_pre / ".github").is_dir() and not (proj_pre / ".github" / "copilot-instructions.md").exists()
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} 预存的空 .github 目录卸载后保留（只删文件）   rc={r2.returncode}")
+
+        ws = d / "ws_hidden"
+        (ws / ".nestedproj").mkdir(parents=True)
+        r1 = run(["install", "--agent", "cursor", "--target", str(ws / ".nestedproj"), "--no-git-hook", "--apply"], env, d)
+        r2 = run(["uninstall", "--agent", "cursor", "--target", str(ws / ".nestedproj"), "--no-git-hook", "--apply"], env, d)
+        ok = r1.returncode == 0 and r2.returncode == 0 and (ws / ".nestedproj").is_dir()
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} 预存的隐藏项目目录卸载后保留   rc={r2.returncode}")
+
         # 16a-3) 1.6.1：status 感知 --target / --scope；仓库自带 AGENTS.md 要标成开发者副本
         proj3 = d / "proj3"
         proj3.mkdir()
@@ -327,7 +346,8 @@ def main() -> int:
         r = run(["status", "--target", str(proj3)], env, d)
         out = r.stdout
         ok = (r.returncode == 0 and "claude[project]" in out
-              and str(proj3 / "CLAUDE.md") in out and "claude[user]" in out)
+              and str(proj3 / "CLAUDE.md") in out and "claude[user]" in out
+              and "开发者副本" not in out)
         bad += 0 if ok else 1
         print(f"  {'[OK]' if ok else '[!!]'} status --target 同时列出 user 与 project 目标   rc={r.returncode}")
         if not ok:

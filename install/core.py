@@ -44,7 +44,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "1.6.1"
+VERSION = "1.6.2"
 #   1.5.3 → 1.5.4（2027-01-01）：修三处「量到的 ≠ 写下的」/ 半句判据 / 跨平台缺陷 ——
 #   (a) `_read/_write` 改为**逐字节**读写（不再经 `read_text/write_text` 做换行翻译）
 #       ⇒ Windows 上 LF 原文件不再被悄悄翻成 CRLF；POSIX 上 CRLF 原文件也不再被改成 LF
@@ -510,6 +510,8 @@ def iter_status_targets(a):
     out = []
     for agent in supported_agents():
         if agent in PROJECT_ONLY:
+            if scope_arg == "user":
+                continue
             tgt = resolve_target(agent, target, "project")
             if tgt is not None:
                 out.append((agent, "project", tgt))
@@ -686,6 +688,7 @@ def find_block(text: str) -> tuple[int, int] | None:
 
 NL_TAG = "nl=1"
 CREATED_TAG = "created=1"
+DIRCREATED_TAG = "dircreated=1"
 
 
 def apply_block(text: str, block: str) -> str:
@@ -723,6 +726,10 @@ def apply_block(text: str, block: str) -> str:
     if keep_created and CREATED_TAG not in blk:
         blk = re.sub(r"(<!--\s*agent-lessons:BEGIN[^>]*?)(\s*-->)",
                      r"\1 " + CREATED_TAG + r"\2", blk, count=1)
+    keep_dird = DIRCREATED_TAG in text[span[0]: span[0] + 220]
+    if keep_dird and DIRCREATED_TAG not in blk:
+        blk = re.sub(r"(<!--\s*agent-lessons:BEGIN[^>]*?)(\s*-->)",
+                     r"\1 " + DIRCREATED_TAG + r"\2", blk, count=1)
     body = blk[:-len(eol)] if blk.endswith(eol) else blk
     return text[: span[0]] + body + text[span[1]:]
 
@@ -768,6 +775,7 @@ def _norm_block(text: str) -> str:
     t = _lf(text)
     t = re.sub(r"(<!--\s*agent-lessons:BEGIN[^>]*?)\s+nl=1", r"\1", t, count=1)
     t = re.sub(r"(<!--\s*agent-lessons:BEGIN[^>]*?)\s+created=1", r"\1", t, count=1)
+    t = re.sub(r"(<!--\s*agent-lessons:BEGIN[^>]*?)\s+dircreated=1", r"\1", t, count=1)
     return t.strip()
 
 
@@ -871,10 +879,16 @@ def cmd_install(a) -> int:
     #   与 teams 的「升级无损」同一条判据。此前默认值写死 zh ⇒ sync 会把英文块换回中文。
     _lang = getattr(a, "lang", None) or lang_of(old)
     block = render_block(_lang, _teams)
+    _parent_missing = not tgt.parent.exists()
     if not _existed:
         # ⚠ 1.5.4：记录「文件是本工具新建的」—— 卸载后若内容为空则删除文件，不留 0 字节壳。
         block = re.sub(r"(<!--\s*agent-lessons:BEGIN[^>]*?)(\s*-->)",
                        r"\1 " + CREATED_TAG + r"\2", block, count=1)
+    if (not _existed) and _parent_missing:
+        # 1.6.2：只有**安装器自己创建了父目录**（如 copilot 的 .github/）才在卸载时尝试移除；
+        # 用户原本就有的空目录绝不动（独立复核 2027-01-01 实测：旧实现会误删既有 .github 或隐藏项目目录）。
+        block = re.sub(r"(<!--\s*agent-lessons:BEGIN[^>]*?)(\s*-->)",
+                       r"\1 " + DIRCREATED_TAG + r"\2", block, count=1)
     try:
         new = apply_block(old, block)
     except ValueError as e:
@@ -944,6 +958,7 @@ def cmd_uninstall(a) -> int:
         print(f"[!!] {e}")
         return 2
     _created = span is not None and CREATED_TAG in old[span[0]: span[0] + 200]
+    _dir_created = span is not None and DIRCREATED_TAG in old[span[0]: span[0] + 220]
     print(f"目标 : {tgt}\n结果 : {'将删除块' if new != old else '未发现块（无事可做）'}")
     rc_hook = 0
     if not a.no_git_hook:
@@ -958,17 +973,17 @@ def cmd_uninstall(a) -> int:
             if _created and new == "":
                 tgt.unlink()
                 print("[OK] 已卸载并删除安装时新建的文件（原本不存在）")
-                # 仅清理由安装器创建的隐藏子目录（例：copilot 的 <target>/.github/）且为空；
-                # 绝不删用户配置目录（.claude/.codex/.gemini/.copilot/.config）或家目录下的目录。
+                # 1.6.2：只有带 dircreated=1（父目录是安装时创建的）且为空才移除；
+                # 用户预存的空目录（例如已有 .github）原样保留。
                 _protected = {".claude", ".codex", ".gemini", ".copilot", ".config"}
                 try:
                     _par = tgt.parent
-                    if (_par.name.startswith(".") and _par.name not in _protected
+                    if (_dir_created and _par.name.startswith(".") and _par.name not in _protected
                             and _par.exists() and _par.is_dir()
                             and not any(_par.iterdir())
                             and _par.parent.resolve() != Path.home().resolve()):
                         _par.rmdir()
-                        print(f"[OK] 已删除空目录 {_par}")
+                        print(f"[OK] 已删除安装时创建的空目录 {_par}")
                 except OSError:
                     pass
             else:
@@ -1711,8 +1726,9 @@ def main() -> int:
     def common(p):
         p.add_argument("--agent", default="claude", choices=supported_agents())
         p.add_argument("--target", default=None,
-                       help="项目根目录：只影响 cursor/generic 的 L1 目标文件（<target>/AGENTS.md）与 L2 git 钩子；"
-                            "claude/codex 的 L1 永远写各自的用户级文件（--target 不改道）；默认当前目录")
+                       help="项目根目录：决定 L2 git 钩子的安装位置，以及 --scope project（或 cursor/copilot/generic）"
+                            "的 L1 目标文件（<target>/AGENTS.md、CLAUDE.md、GEMINI.md、.github/copilot-instructions.md）；"
+                            "claude/codex/gemini 在默认 scope=user 下 L1 仍写用户级文件（加 --scope project 才写项目文件）。默认当前目录")
         p.add_argument("--lang", default=None, choices=["zh", "en"],
                        help="注入块的语言：zh（首次默认）/ en。不给则沿用已有块的语言。")
         p.add_argument("--scope", default=None, choices=["user", "project"],

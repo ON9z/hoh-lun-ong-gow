@@ -11,7 +11,7 @@ language/语言/言語：[English](#english) · [简体中文](#zh-cn) · [繁�
 # Failure modes and mechanism-building in agent collaboration
 
 
-Lifecycle: active, versioned releases; current `v1.6.1`. Name: `hoh-lun-ong-gow` is the repository slug chosen when the project was first created; the project is called agent-lessons.
+Lifecycle: active, versioned releases; current `v1.6.2`. Name: `hoh-lun-ong-gow` is the repository slug chosen when the project was first created; the project is called agent-lessons.
 
 Other repositories by the same author (four frozen research releases and an archived legacy snapshot, each with its own scope and claims): see https://github.com/ON9z?tab=repositories.
 
@@ -58,7 +58,7 @@ example has been abstracted.
 | [`hooks/pre-commit`](hooks/pre-commit) | The portable L2 gate: blocks credential-shaped strings, absolute home paths, >5 MB blobs and unmatched block markers; prints the guideline checklist | want a gate that can say no |
 | [`tools/`](tools/) | `leak_scan.py` (working tree + full history + commit messages) and `check_lang_backticks.py` (CN↔TW code-span parity) | want to check before publishing |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | Feed-target tests for the hook: known-bad samples must be blocked; the escape hatches must work | changed the hook |
-| [`CHANGELOG.md`](CHANGELOG.md) | What changed, version by version, the failure mode in its own words, the measurement behind it, how it was verified. Current: `v1.6.1`. | want the evidence behind a guideline |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed, version by version, the failure mode in its own words, the measurement behind it, how it was verified. Current: `v1.6.2`. | want the evidence behind a guideline |
 
 Layers L0–L4 (design layers from `docs/03`): L0 text (README/docs the agent may read), L1 project-file block (a marked block in e.g. `AGENTS.md` / `CLAUDE.md`), L2 commit hook (machine-enforced gate that can block a commit), L3 session hook (injects a reminder), L4 external scheduling (CI or scheduled task that alerts). The installer writes L0 + L1 + L2 and reports each layer; L3/L4 are design targets.
 
@@ -121,20 +121,20 @@ configuration, idempotently and with exact uninstall.
 
 ```bash
 # Unix / macOS / Git Bash
-sh    install/install.sh    install --agent claude --target /path/to/your-project            # dry-run first; see what it would change
-sh    install/install.sh    install --agent claude --target /path/to/your-project --apply    # actually write
+sh    install/install.sh    install --agent claude --scope project --target /path/to/your-project            # dry-run first; see what it would change
+sh    install/install.sh    install --agent claude --scope project --target /path/to/your-project --apply    # actually write
 sh    install/install.sh    status
 ```
 ```bat
 REM Windows cmd.exe (run from the repository root)
 install\install.cmd status
-install\install.cmd install --agent claude --target C:\path\to\your-project
-install\install.cmd install --agent claude --target C:\path\to\your-project --apply
+install\install.cmd install --agent claude --scope project --target C:\path\to\your-project
+install\install.cmd install --agent claude --scope project --target C:\path\to\your-project --apply
 ```
 ```powershell
 # Windows PowerShell (the default policy is Restricted — bypass it for this run only)
 powershell -ExecutionPolicy Bypass -File install\install.ps1 status
-powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --target C:\path\to\your-project --apply
+powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --scope project --target C:\path\to\your-project --apply
 ```
 `--agent` accepts `claude` / `codex` / `gemini` / `cursor` / `copilot` / `generic`. `--lang` chooses the injected block's language: `zh` (default on first install) or `en`; if omitted, the language already recorded in your block is kept (same for `--teams`). `--scope user` (default for `claude` / `codex` / `gemini`) writes the user-level file; `--scope project` writes the project file under `--target`. `--target <dir>` also sets where the L2 commit hook is installed: pass your own project directory, otherwise running from this cloned repository installs the hook into this clone (the installer prints a warning when the target is this repository). `--non-interactive` skips the first-install question for scripts and CI.
 
@@ -297,7 +297,7 @@ If you use these guidelines, the installer or the commit hook, please cite:
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.6.1},
+  version = {1.6.2},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }
@@ -317,7 +317,7 @@ See [`LICENSE`](LICENSE).
 # Agent 协作的失效模式与机制建设
 
 
-生命周期：活跃维护，带版本发布；当前 `v1.6.1`。名称说明：`hoh-lun-ong-gow` 是项目最初创建时的仓库名（slug）；项目本身叫 agent-lessons。
+生命周期：活跃维护，带版本发布；当前 `v1.6.2`。名称说明：`hoh-lun-ong-gow` 是项目最初创建时的仓库名（slug）；项目本身叫 agent-lessons。
 
 同一作者的其他仓库（四个已冻结的研究发布和一个归档的遗留快照，各有自己的范围与主张）：见 https://github.com/ON9z?tab=repositories。
 
@@ -360,7 +360,7 @@ See [`LICENSE`](LICENSE).
 | [`hooks/pre-commit`](hooks/pre-commit) | 可移植的 L2 闸门：拦截凭据样式串、绝对家目录路径、>5 MB 大文件、不成对的块标记；打印准则清单 | 想要一道能说“不”的闸门 |
 | [`tools/`](tools/) | `leak_scan.py`（工作区 + 全历史 + 提交信息）与 `check_lang_backticks.py`（简繁代码 span 一致） | 想发布前自检 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | 钩子的喂靶测试：已知坏样本必须被拦，逃生口必须可用 | 改了钩子 |
-| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的变更记录，用自己的话讲清失效模式、背后的实测、如何被验证。当前 `v1.6.1`。 | 想看某条准则背后的证据 |
+| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的变更记录，用自己的话讲清失效模式、背后的实测、如何被验证。当前 `v1.6.2`。 | 想看某条准则背后的证据 |
 
 L0–L4 分层（`docs/03` 的设计分层）：L0 文本层（README/文档，靠模型或人自觉读）、L1 项目文件层（在 `AGENTS.md` / `CLAUDE.md` 之类文件里的标记块）、L2 提交钩子层（机器强制、能拦住提交）、L3 会话钩子层（注入提醒）、L4 外部调度层（CI 或计划任务告警）。安装器写 L0 + L1 + L2 并逐层报告；L3/L4 目前只是设计目标。
 
@@ -411,20 +411,20 @@ L0–L4 分层（`docs/03` 的设计分层）：L0 文本层（README/文档，�
 
 ```bash
 # Unix / macOS / Git Bash
-sh    install/install.sh    install --agent claude --target /path/to/your-project            # 先 dry-run，看它要改什么
-sh    install/install.sh    install --agent claude --target /path/to/your-project --apply    # 真的写
+sh    install/install.sh    install --agent claude --scope project --target /path/to/your-project            # 先 dry-run，看它要改什么
+sh    install/install.sh    install --agent claude --scope project --target /path/to/your-project --apply    # 真的写
 sh    install/install.sh    status
 ```
 ```bat
 REM Windows cmd.exe（在仓库根目录运行）
 install\install.cmd status
-install\install.cmd install --agent claude --target C:\path\to\your-project
-install\install.cmd install --agent claude --target C:\path\to\your-project --apply
+install\install.cmd install --agent claude --scope project --target C:\path\to\your-project
+install\install.cmd install --agent claude --scope project --target C:\path\to\your-project --apply
 ```
 ```powershell
 # Windows PowerShell（默认策略是 Restricted —— 只对这一次运行绕过）
 powershell -ExecutionPolicy Bypass -File install\install.ps1 status
-powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --target C:\path\to\your-project --apply
+powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --scope project --target C:\path\to\your-project --apply
 ```
 `--agent` 支持 `claude` / `codex` / `gemini` / `cursor` / `copilot` / `generic`。`--lang` 选择注入块的语言：`zh`（首次安装默认）或 `en`；不给则沿用块里已记录的语言（`--teams` 同理）。`--scope user`（`claude` / `codex` / `gemini` 的默认）写用户级文件；`--scope project` 写 `--target` 下的项目文件。`--target <dir>` 同时决定 L2 提交钩子装到哪里：请传你自己的项目目录，否则在本克隆仓库里运行会把钩子装进本仓库（目标为本仓库时安装器会打印警告）。`--non-interactive` 供脚本与 CI 跳过首次安装提问。
 
@@ -570,7 +570,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.6.1},
+  version = {1.6.2},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }
@@ -590,7 +590,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 # Agent 協作的失效模式與機制建設
 
 
-生命週期：活躍維護，帶版本發布；目前 `v1.6.1`。名稱說明：`hoh-lun-ong-gow` 是專案最初建立時的倉庫名稱（slug）；專案本身叫 agent-lessons。
+生命週期：活躍維護，帶版本發布；目前 `v1.6.2`。名稱說明：`hoh-lun-ong-gow` 是專案最初建立時的倉庫名稱（slug）；專案本身叫 agent-lessons。
 
 同一作者的其他倉庫（四個已凍結的研究發布與一個封存的遺留快照，各有自己的範圍與主張）：見 https://github.com/ON9z?tab=repositories。
 
@@ -633,7 +633,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 | [`hooks/pre-commit`](hooks/pre-commit) | 可移植的 L2 閘門：攔截憑證樣式字串、絕對家目錄路徑、>5 MB 大檔案、不成對的區塊標記；印出準則清單 | 想要一道能說「不」的閘門 |
 | [`tools/`](tools/) | `leak_scan.py`（工作區 + 全歷史 + 提交資訊）與 `check_lang_backticks.py`（簡繁程式碼 span 一致） | 想發布前自檢 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | 鉤子的餵靶測試：已知壞樣本必須被攔，逃生口必須可用 | 改了鉤子 |
-| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的變更記錄，用自己的話講清失效模式、背後的實測、如何被驗證。目前 `v1.6.1`。 | 想看某條準則背後的證據 |
+| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的變更記錄，用自己的話講清失效模式、背後的實測、如何被驗證。目前 `v1.6.2`。 | 想看某條準則背後的證據 |
 
 L0–L4 分層（`docs/03` 的設計分層）：L0 文字層（README/文件，靠模型或人自覺讀）、L1 專案檔案層（在 `AGENTS.md` / `CLAUDE.md` 之類檔案裡的標記塊）、L2 提交鉤子層（機器強制、能攔住提交）、L3 會話鉤子層（注入提醒）、L4 外部排程層（CI 或計畫任務告警）。安裝器寫 L0 + L1 + L2 並逐層報告；L3/L4 目前只是設計目標。
 
@@ -684,20 +684,20 @@ L0–L4 分層（`docs/03` 的設計分層）：L0 文字層（README/文件，�
 
 ```bash
 # Unix / macOS / Git Bash
-sh    install/install.sh    install --agent claude --target /path/to/your-project            # 先 dry-run，看它要改什麼
-sh    install/install.sh    install --agent claude --target /path/to/your-project --apply    # 真的寫
+sh    install/install.sh    install --agent claude --scope project --target /path/to/your-project            # 先 dry-run，看它要改什麼
+sh    install/install.sh    install --agent claude --scope project --target /path/to/your-project --apply    # 真的寫
 sh    install/install.sh    status
 ```
 ```bat
 REM Windows cmd.exe（在倉庫根目錄執行）
 install\install.cmd status
-install\install.cmd install --agent claude --target C:\path\to\your-project
-install\install.cmd install --agent claude --target C:\path\to\your-project --apply
+install\install.cmd install --agent claude --scope project --target C:\path\to\your-project
+install\install.cmd install --agent claude --scope project --target C:\path\to\your-project --apply
 ```
 ```powershell
 # Windows PowerShell（預設策略是 Restricted —— 只對這一次執行繞過）
 powershell -ExecutionPolicy Bypass -File install\install.ps1 status
-powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --target C:\path\to\your-project --apply
+powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --scope project --target C:\path\to\your-project --apply
 ```
 `--agent` 支援 `claude` / `codex` / `gemini` / `cursor` / `copilot` / `generic`。`--lang` 選擇注入區塊的語言：`zh`（首次安裝預設）或 `en`；不給則沿用區塊裡已記錄的語言（`--teams` 同理）。`--scope user`（`claude` / `codex` / `gemini` 的預設）寫用戶級檔案；`--scope project` 寫 `--target` 下的專案檔案。`--target <dir>` 同時決定 L2 提交鉤子裝到哪裡：請傳你自己的專案目錄，否則在本克隆倉庫裡執行會把鉤子裝進本倉庫（目標為本倉庫時安裝器會印出警告）。`--non-interactive` 供腳本與 CI 跳過首次安裝提問。
 
@@ -843,7 +843,7 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.6.1},
+  version = {1.6.2},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }
@@ -864,7 +864,7 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
 # エージェント協働における失敗モードとメカニズム構築
 
 
-ライフサイクル：アクティブ、バージョン付きリリースを継続。現在 `v1.6.1`。名前について：`hoh-lun-ong-gow` はプロジェクト作成当初のリポジトリ名（slug）で、プロジェクト名は agent-lessons です。
+ライフサイクル：アクティブ、バージョン付きリリースを継続。現在 `v1.6.2`。名前について：`hoh-lun-ong-gow` はプロジェクト作成当初のリポジトリ名（slug）で、プロジェクト名は agent-lessons です。
 
 同著者による他のリポジトリ（凍結済みの研究リリース 4 件とアーカイブ済み旧スナップショット 1 件。それぞれ範囲と主張が独立しています）：https://github.com/ON9z?tab=repositories を参照。
 
@@ -905,7 +905,7 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
 | [`hooks/pre-commit`](hooks/pre-commit) | ポータブルな L2 ゲート：資格情報らしき文字列、絶対ホームパス、>5 MB の大きなファイル、対応の取れないブロックマーカーをブロックし、ガイドラインのチェックリストを表示します | 「いや」と言えるゲートが欲しい人 |
 | [`tools/`](tools/) | `leak_scan.py`（作業ツリー + 全履歴 + コミットメッセージ）と `check_lang_backticks.py`（簡体字と繁体字のコード span の一致） | 公開前に確認したい人 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | フックの餌テスト：既知の悪いサンプルは必ずブロックされ、エスケープハッチは必ず動く | フックを変更した人 |
-| [`CHANGELOG.md`](CHANGELOG.md) | バージョンごとの変更履歴、失敗モードを自分の言葉で、背後の計測と検証方法とともに記録。現在 `v1.6.1`。 | ガイドラインの根拠を知りたい人 |
+| [`CHANGELOG.md`](CHANGELOG.md) | バージョンごとの変更履歴、失敗モードを自分の言葉で、背後の計測と検証方法とともに記録。現在 `v1.6.2`。 | ガイドラインの根拠を知りたい人 |
 
 L0–L4 の層（`docs/03` の設計層）：L0 テキスト層（README/ドキュメント。モデルまたは人の良心に頼る）、L1 プロジェクトファイル層（`AGENTS.md` / `CLAUDE.md` などのマーク付きブロック）、L2 コミットフック層（機械的に強制しコミットを止められる）、L3 セッションフック層（リマインダーを注入）、L4 外部スケジュール層（CI や定期タスクで通知）。インストーラーは L0 + L1 + L2 を書き、層ごとに報告します。L3/L4 は現時点では設計目標です。
 
@@ -955,20 +955,20 @@ L0–L4 の層（`docs/03` の設計層）：L0 テキスト層（README/ドキ�
 
 ```bash
 # Unix / macOS / Git Bash
-sh    install/install.sh    install --agent claude --target /path/to/your-project            # まず dry-run。何が変わるか見る
-sh    install/install.sh    install --agent claude --target /path/to/your-project --apply    # 実際に書き込む
+sh    install/install.sh    install --agent claude --scope project --target /path/to/your-project            # まず dry-run。何が変わるか見る
+sh    install/install.sh    install --agent claude --scope project --target /path/to/your-project --apply    # 実際に書き込む
 sh    install/install.sh    status
 ```
 ```bat
 REM Windows cmd.exe（リポジトリのルートで実行）
 install\install.cmd status
-install\install.cmd install --agent claude --target C:\path\to\your-project
-install\install.cmd install --agent claude --target C:\path\to\your-project --apply
+install\install.cmd install --agent claude --scope project --target C:\path\to\your-project
+install\install.cmd install --agent claude --scope project --target C:\path\to\your-project --apply
 ```
 ```powershell
 # Windows PowerShell（既定のポリシーは Restricted —— この 1 回だけバイパスする）
 powershell -ExecutionPolicy Bypass -File install\install.ps1 status
-powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --target C:\path\to\your-project --apply
+powershell -ExecutionPolicy Bypass -File install\install.ps1 install --agent claude --scope project --target C:\path\to\your-project --apply
 ```
 `--agent` は `claude` / `codex` / `gemini` / `cursor` / `copilot` / `generic` を受け付けます。`--lang` は注入ブロックの言語を選びます：`zh`（初回インストール時の既定）または `en`。省略すると、ブロックにすでに記録されている言語を引き継ぎます（`--teams` も同様）。`--scope user`（`claude` / `codex` / `gemini` の既定）はユーザー単位のファイルに書き、`--scope project` は `--target` 下のプロジェクトファイルに書きます。`--target <dir>` は L2 コミットフックの入れ先も決めます：自分のプロジェクトのディレクトリを渡してください。このクローンしたリポジトリで実行すると、フックはこのクローンに入ります（対象がこのリポジトリ自身のときインストーラーが警告を出します）。`--non-interactive` はスクリプトや CI で初回インストールの質問を飛ばします。
 
@@ -1110,7 +1110,7 @@ python -X utf8 tools/leak_scan.py               # 作業ツリー + 全履歴 + 
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.6.1},
+  version = {1.6.2},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }
