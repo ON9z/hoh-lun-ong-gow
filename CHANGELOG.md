@@ -6,6 +6,20 @@ with the single source of truth being `install/core.py: VERSION`.
 
 ---
 
+## [1.8.1] — 2027-01-01
+
+Fixes from the 2027-01-01 independent read-only audit.
+
+- **`sync --only-hook` is rejected.** `cmd_sync` now checks the flag and exits 2 with an explanation instead of silently writing the L1 block; `only_hook` is passed through as False. Bilingual message added (install/sync/uninstall hints). Test added for `sync --only-hook --apply` (rc=2, no files written).
+- **Uninstall hint matches the install arguments.** The success line now prints the same `--scope`/`--target` used at install (and an English `Uninstall:` line), so a project-scope install can be copied back verbatim. Test added.
+- **Docs/CLI default text aligned with 1.8.0.** `docs/03` (zh/en) and `install/core.py` docstring now say new installs default to compact; `selfcheck` [10] asserts docs/03 no longer calls full the default (with a feed-target probe).
+- **Compact default evidence note.** README (four languages) now states that the n=1 exploratory check used the full English block; the default compact block was not tested separately.
+- **Hook size threshold uses exact bytes.** The big-file check compares staged blob bytes against `AGENT_LESSONS_MAX_KB * 1024` instead of flooring to integer KiB (1 KiB limit: 1,024 B passes, 1,025 B blocks). Boundary test added.
+- **Cost wording.** README now says the L2 hook calls no model and prints 137–215 B on a clean commit (about 40 tokens if the agent reads it), instead of "adds no model tokens".
+- **Release notes check.** `selfcheck` [9] checks `releases/v<VERSION>.txt` exists with the version in its first line; `releases/v1.8.1.txt` added.
+
+---
+
 ## [1.8.0] — 2027-01-01
 
 Cost-optimal defaults, from the 2027-01-01 audit.

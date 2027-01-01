@@ -10,7 +10,7 @@ English | [中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本�
 # Failure modes and mechanism-building in agent collaboration
 
 
-Lifecycle: active, versioned releases; current `v1.8.0`. Name: `hoh-lun-ong-gow` is the repository slug chosen when the project was first created; the project is called agent-lessons.
+Lifecycle: active, versioned releases; current `v1.8.1`. Name: `hoh-lun-ong-gow` is the repository slug chosen when the project was first created; the project is called agent-lessons.
 
 Requirements: Python 3.8+ (standard library only) and git.
 
@@ -37,7 +37,7 @@ Three things it can do for you:
 | Prevent them | `docs/02` + `install/`: 32 guidelines plus an installer that can be installed and removed cleanly, putting them where the AI reads them every session |
 | Make them surface | `docs/03` + `hooks/`: a commit hook / sentinels / a leak scan, so that "did not do it" and "did it wrong" both become visible |
 
-Evidence note: the installer and the commit hook are self-tested; whether an agent behaves better after reading the block is not established (one host, 3 tasks x 2 arms x 2 runs, 11/12 passed; n=1). See the FAQ.
+Evidence note: the installer and the commit hook are self-tested; whether an agent behaves better after reading the block is not established (one host, 3 tasks x 2 arms x 2 runs, 11/12 passed; n=1). The exploratory check used the full English block; the default compact block was not tested separately. See the FAQ.
 
 When this is useful: you are building an agent, or you have worked with an AI over a long horizon
 and hit "it said it was done, and the result was wrong".
@@ -61,7 +61,7 @@ example has been abstracted.
 | [`hooks/pre-commit`](hooks/pre-commit) | The portable L2 gate: blocks credential-shaped strings, absolute home paths, >5 MB blobs and unmatched block markers; prints the guideline checklist | want a gate that can say no |
 | [`tools/`](tools/) | `leak_scan.py` (working tree + full history + commit messages) and `check_lang_backticks.py` (CN↔TW code-span parity) | want to check before publishing |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | Feed-target tests for the hook: known-bad samples must be blocked; the escape hatches must work | changed the hook |
-| [`CHANGELOG.md`](CHANGELOG.md) | What changed, version by version, the failure mode in its own words, the measurement behind it, how it was verified. Current: `v1.8.0`. | want the evidence behind a guideline |
+| [`CHANGELOG.md`](CHANGELOG.md) | What changed, version by version, the failure mode in its own words, the measurement behind it, how it was verified. Current: `v1.8.1`. | want the evidence behind a guideline |
 
 Layers L0–L4 (design layers from `docs/03`): L0 text (README/docs the agent may read), L1 project-file block (a marked block in e.g. `AGENTS.md` / `CLAUDE.md`), L2 commit hook (machine-enforced gate that can block a commit), L3 session hook (injects a reminder), L4 external scheduling (CI or scheduled task that alerts). The installer writes L0 + L1 + L2 and reports each layer; L3/L4 are design targets.
 
@@ -174,7 +174,7 @@ python -X utf8 tools/leak_scan.py               # working tree + full history + 
 | Which layers to install | The current installer writes L0 text + the L1 block + the L2 git hook where available (see `docs/03` §4); it reports each layer as installed or not (e.g. a target that is not a git repository gets no L2). L3/L4 are design targets, not probed yet. |
 | Commit hook | Installed by default (it only writes into `.git/hooks/`, local and reversible). It is the only layer that does not depend on the host and can refuse a commit. |
 
-Cost (measured 2027-01-01). The injected block is loaded once per session by the host, not per turn. New installs default to the compact block (titles only): 1,523 characters / about 1.0k tokens in Chinese (`zh`) and 3,694 characters / about 0.9k tokens in English (`en`) under a Qwen2.5 BPE proxy. The full block (`--block-style full`) adds the criterion lines: 4,077 characters / about 2.8k tokens (zh) and 10,699 characters / about 2.6k tokens (en); a Claude Code call on this machine (isolated config, its configured model) showed +2,581 input tokens for the full `zh` block. The L2 hook adds no model tokens and is quiet by default (137–215 B on a clean commit); set `AGENT_LESSONS_QUIET=0` to print the 32-line checklist (about 2.2–2.4 KB on Windows Git Bash, roughly 600 tokens if the agent reads commit output). This README and `docs/` are not loaded automatically.
+Cost (measured 2027-01-01). The injected block is loaded once per session by the host, not per turn. New installs default to the compact block (titles only): 1,523 characters / about 1.0k tokens in Chinese (`zh`) and 3,694 characters / about 0.9k tokens in English (`en`) under a Qwen2.5 BPE proxy. The full block (`--block-style full`) adds the criterion lines: 4,077 characters / about 2.8k tokens (zh) and 10,699 characters / about 2.6k tokens (en); a Claude Code call on this machine (isolated config, its configured model) showed +2,581 input tokens for the full `zh` block. The L2 hook calls no model; it is quiet by default (137–215 B on a clean commit, about 40 tokens if the agent reads commit output). Set `AGENT_LESSONS_QUIET=0` to print the 32-line checklist (about 2.2–2.4 KB on Windows Git Bash, roughly 600 tokens if the agent reads commit output). This README and `docs/` are not loaded automatically.
 
 Evidence base. Most guidelines 01–19 are illustrated by failure-mode entries in `docs/01`; later guidelines (20–32) are mechanism-derived, their evidence is the argument, counterexample and self-tests in `docs/02`, `tests/` and `selfcheck` rather than a separate incident entry in `docs/01`.
 
@@ -280,7 +280,7 @@ Most engineering guidelines are not machine-checkable ("are your assertions two-
 <details>
 <summary><b>Does it actually work? Is there a controlled evaluation?</b></summary>
 
-No controlled benchmark or control group exists; the repository is a case series, and `docs/01` says so. Mechanically, the L2 hook is feed-target tested (`tests/test_precommit_hook.py`), the installer round-trip is byte-exact (`tests/test_installer_roundtrip.py`), and `selfcheck` covers structure, drift and version/tag/CHANGELOG. Whether an agent complies more often after reading the L1 block is host- and model-dependent and is not established here. An exploratory check on one host (2027-01-01; 3 scripted tasks × 2 arms × 2 repetitions, the configured default model, isolated config) passed 11/12 runs: both arms passed the two scripted code tasks 2/2, and the repository-cleanliness task passed 1/2 without the block versus 2/2 with the English block, an n=1 signal, not a measure of effect. The same check confirmed the token cost (see "Cost" above).
+No controlled benchmark or control group exists; the repository is a case series, and `docs/01` says so. Mechanically, the L2 hook is feed-target tested (`tests/test_precommit_hook.py`), the installer round-trip is byte-exact (`tests/test_installer_roundtrip.py`), and `selfcheck` covers structure, drift and version/tag/CHANGELOG. Whether an agent complies more often after reading the L1 block is host- and model-dependent and is not established here. An exploratory check on one host (2027-01-01; 3 scripted tasks × 2 arms × 2 repetitions, the configured default model, isolated config) passed 11/12 runs: both arms passed the two scripted code tasks 2/2, and the repository-cleanliness task passed 1/2 without the block versus 2/2 with the full English block, an n=1 signal, not a measure of effect. The same check confirmed the token cost (see "Cost" above).
 </details>
 
 <details>
@@ -300,7 +300,7 @@ If you use these guidelines, the installer or the commit hook, please cite:
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.8.0},
+  version = {1.8.1},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }

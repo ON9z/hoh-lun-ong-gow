@@ -103,7 +103,7 @@ Where each `--agent` writes (verified against official docs, 2027-01-01):
 
 Cline (`.clinerules/`, `AGENTS.md`), Windsurf/Devin Local (rule files, `AGENTS.md`) and Aider (`--read CONVENTIONS.md`, not a target) are documented here for completeness; the installer only writes the six targets above.
 
-**Block styles and removal granularity (2027-01-01).** `--block-style full` (default) writes titles plus criterion lines; `--block-style compact` (alias `--compact`) writes the 32 titles only. `uninstall --only-hook` removes only the L2 hook, `uninstall --no-git-hook` removes only the L1 block. Chinese guidelines use `判据：` and English guidelines use `Criterion:` as the machine-readable criterion label; the loader accepts both.
+**Block styles and removal granularity (2027-01-01; corrected 1.8.1).** New installs default to `--block-style compact` (alias `--compact`), which writes the 32 titles only; `--block-style full` writes titles plus criterion lines (the n=1 exploratory check used the full English block; the compact default was not tested separately). `uninstall --only-hook` removes only the L2 hook, `uninstall --no-git-hook` removes only the L1 block. Chinese guidelines use `判据：` and English guidelines use `Criterion:` as the machine-readable criterion label; the loader accepts both.
 
 File-write semantics (2027-01-01). When the target config file is a symbolic link, the installer follows the link and writes the link's target, keeping the link itself (dotfiles managers such as stow / chezmoi / nix). Hard links are not preserved: the atomic `os.replace` swaps the name to a new file, so the other link keeps the old content and the link count drops. This is a documented boundary, not a guarantee.
 

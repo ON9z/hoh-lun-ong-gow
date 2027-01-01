@@ -90,7 +90,7 @@ L3/L4 仍是给有需要的宿主留的设计目标。
 
 Cline（`.clinerules/`、`AGENTS.md`）、Windsurf/Devin Local（rule files、`AGENTS.md`）与 Aider（`--read CONVENTIONS.md`，不做安装目标）在此列出以备查阅；安装器只写上面六种目标。
 
-**块样式与卸载粒度（2027-01-01）。** `--block-style full`（默认）写标题+判据行；`--block-style compact`（别名 `--compact`）只写 32 条标题。`uninstall --only-hook` 只删 L2 钩子，`uninstall --no-git-hook` 只删 L1 块。中文准则用 `判据：`、英文准则用 `Criterion:` 作为机器可读判据标签，加载器两者都认。
+**块样式与卸载粒度（2027-01-01；1.8.1 修正）。** 新装默认 `--block-style compact`（别名 `--compact`）只写 32 条标题；`--block-style full` 写标题+判据行（n=1 探索性检查使用 full 英文块，compact 默认形态未单独验证）。`uninstall --only-hook` 只删 L2 钩子，`uninstall --no-git-hook` 只删 L1 块。中文准则用 `判据：`、英文准则用 `Criterion:` 作为机器可读判据标签，加载器两者都认。
 
 写入语义（2027-01-01）。 目标配置文件是符号链接时，安装器沿链接写入其真实目标并保留链接本身（stow / chezmoi / nix 等 dotfiles 管理）。硬链接不被保留：原子的 `os.replace` 会把名字换成新文件，另一个链接保留旧内容且链接数下降。这是写明的边界，不是保证。
 

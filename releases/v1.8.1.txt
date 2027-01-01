@@ -1,0 +1,12 @@
+agent-lessons v1.8.1 — 2027-01-01
+=================================
+
+Fixes from the independent read-only audit (no behaviour change to the guidelines).
+
+- sync --only-hook is rejected (rc=2); only_hook is passed through as False; test added.
+- Uninstall hint now prints the same --scope/--target used at install (plus an English line).
+- docs/03 (zh/en) and install/core.py docstring say compact is the default; selfcheck [10] checks it.
+- README states the n=1 check used the full English block; compact default was not tested.
+- Hook size check compares exact bytes (> MAX_KB * 1024); 1 KiB: 1024 B pass, 1025 B block.
+- Cost wording: L2 calls no model; 137-215 B output (~40 tokens if read).
+- selfcheck [9] checks releases/v<VERSION>.txt exists; this file added.

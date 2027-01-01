@@ -20,6 +20,7 @@ import os
 import shutil
 import stat
 import subprocess
+import shlex
 import sys
 import tempfile
 from pathlib import Path
@@ -435,6 +436,32 @@ def main() -> int:
         ok = r.returncode == 2 and not toh.exists()
         bad += 0 if ok else 1
         print(f"  {'[OK]' if ok else '[!!]'} install --only-hook ⇒ 报错 rc=2 且不写块   rc={r.returncode}")
+
+        # 19c) 1.8.1：sync --only-hook 也必须报错 rc=2 且不写块（与 CHANGELOG 一致）
+        env_soh = {"CLAUDE_CONFIG_DIR": str(d / "cfg_soh"), "CODEX_HOME": str(d / "codex_soh")}
+        r = run(["sync", "--agent", "claude", "--no-git-hook", "--only-hook", "--apply"], env_soh, d)
+        tsoh = d / "cfg_soh" / "CLAUDE.md"
+        ok = r.returncode == 2 and not tsoh.exists()
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} sync --only-hook ⇒ 报错 rc=2 且不写块   rc={r.returncode}")
+
+        # 19d) 1.8.1：项目级安装的成功提示必须给出同样的 --scope/--target，照抄可卸载
+        proj_h = d / "proj_hint"
+        proj_h.mkdir()
+        r = run(["install", "--agent", "claude", "--scope", "project", "--target", str(proj_h), "--apply", "--non-interactive"], env, d)
+        hint_lines = [ln for ln in r.stdout.splitlines() if ln.startswith("卸载：")]
+        hint = hint_lines[-1] if hint_lines else ""
+        ok_hint = (r.returncode == 0 and "--scope project" in hint and str(proj_h) in hint
+                   and (proj_h / "CLAUDE.md").exists())
+        if ok_hint:
+            cmd_txt = hint.split("`")[1].strip()
+            parts = shlex.split(cmd_txt, posix=False)
+            if parts and parts[0].endswith("core.py"):
+                parts = parts[1:]
+            r2 = run(parts, env, d)
+            ok_hint = r2.returncode == 0 and not (proj_h / "CLAUDE.md").exists()
+        bad += 0 if ok_hint else 1
+        print(f"  {'[OK]' if ok_hint else '[!!]'} 项目级安装提示含 --scope/--target 且照抄可卸载   rc={r.returncode}")
 
         # 20) 1.7.0：英文块使用 Criterion: 标签（不再混中文「判据：」）
         env_e = {"CLAUDE_CONFIG_DIR": str(d / "cfg_e"), "CODEX_HOME": str(d / "codex_e")}

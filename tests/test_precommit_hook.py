@@ -229,6 +229,15 @@ def main() -> int:
         bad += 0 if ok else 1
         print(f"  {'[OK]' if ok else '[!!]'} 暂存 3000 B、工作区截成 5 B ⇒ 仍拦（读暂存 blob）   rc={r.returncode}")
 
+        # 1.8.1：阈值按精确字节比较（MAX_KB=1 ⇒ 1024 B 通过、1025 B 拦截）
+        rc_1024, _ = _commit(_fresh_repo(tmp), {"f1024.bin": "x" * 1024},
+                             env={"AGENT_LESSONS_MAX_KB": "1"})
+        rc_1025, _ = _commit(_fresh_repo(tmp), {"f1025.bin": "x" * 1025},
+                             env={"AGENT_LESSONS_MAX_KB": "1"})
+        ok = rc_1024 == 0 and rc_1025 != 0
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} 阈值按字节：1024 B 过 / 1025 B 拦（MAX_KB=1）   rc={rc_1024}/{rc_1025}")
+
         repo = _fresh_repo(tmp)
         mp = repo / "bad.md"
         mp.write_text("# t\n<!-- agent-lessons:BEGIN v1.0.0 -->\nx\n", encoding="utf-8")

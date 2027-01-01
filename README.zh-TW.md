@@ -10,7 +10,7 @@
 # Agent 協作的失效模式與機制建設
 
 
-生命週期：活躍維護，帶版本發布；目前 `v1.8.0`。名稱說明：`hoh-lun-ong-gow` 是專案最初建立時的倉庫名稱（slug）；專案本身叫 agent-lessons。
+生命週期：活躍維護，帶版本發布；目前 `v1.8.1`。名稱說明：`hoh-lun-ong-gow` 是專案最初建立時的倉庫名稱（slug）；專案本身叫 agent-lessons。
 
 要求：Python 3.8+（只用標準庫）與 git。
 
@@ -36,7 +36,7 @@
 | 防住它們 | `docs/02` + `install/`：32 條準則，加一個可裝可卸的安裝器，把準則放到 AI 每次都會讀到的地方 |
 | 讓它自己露出來 | `docs/03` + `hooks/`：提交鉤子 / 哨兵 / 洩漏掃描，讓「沒做」和「做錯了」都瞞不住 |
 
-證據說明：安裝器與提交鉤子有自測；agent 讀了區塊之後是否表現更好尚未確立（單主機 3 任務 × 2 組 × 2 次，12 次通過 11 次；n=1）。見 FAQ。
+證據說明：安裝器與提交鉤子有自測；agent 讀了區塊之後是否表現更好尚未確立（單主機 3 任務 × 2 組 × 2 次，12 次通過 11 次；n=1；該探索性檢查使用的是完整英文區塊，預設的精簡區塊未單獨驗證）。見 FAQ。
 
 什麼時候用得上：你在做 Agent，或者你已經和 AI 長期協作過，並且遇到過「它說『已經做完了』，結果不對」。
 什麼時候用不上：你只用 AI 問一兩個問題；或者你要的是模型跑分對比（這裡沒有，見下面的「限制」）。
@@ -57,7 +57,7 @@
 | [`hooks/pre-commit`](hooks/pre-commit) | 可移植的 L2 閘門：攔截憑證樣式字串、絕對家目錄路徑、>5 MB 大檔案、不成對的區塊標記；印出準則清單 | 想要一道能說「不」的閘門 |
 | [`tools/`](tools/) | `leak_scan.py`（工作區 + 全歷史 + 提交資訊）與 `check_lang_backticks.py`（簡繁程式碼 span 一致） | 想發布前自檢 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | 鉤子的餵靶測試：已知壞樣本必須被攔，逃生口必須可用 | 改了鉤子 |
-| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的變更記錄，用自己的話講清失效模式、背後的實測、如何被驗證。目前 `v1.8.0`。 | 想看某條準則背後的證據 |
+| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的變更記錄，用自己的話講清失效模式、背後的實測、如何被驗證。目前 `v1.8.1`。 | 想看某條準則背後的證據 |
 
 L0–L4 分層（`docs/03` 的設計分層）：L0 文字層（README/文件，靠模型或人自覺讀）、L1 專案檔案層（在 `AGENTS.md` / `CLAUDE.md` 之類檔案裡的標記塊）、L2 提交鉤子層（機器強制、能攔住提交）、L3 會話鉤子層（注入提醒）、L4 外部排程層（CI 或計畫任務告警）。安裝器寫 L0 + L1 + L2 並逐層報告；L3/L4 目前只是設計目標。
 
@@ -158,7 +158,7 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
 | 裝哪幾層 | 目前安裝器寫 L0 文字 + L1 區塊 + L2 git 鉤子（見 `docs/03` §4），逐層回報裝上了還是沒有（例如目標不在 git 倉庫裡就沒有 L2）。L3/L4 是設計目標，尚未偵測。 |
 | 提交鉤子 | 預設裝（它只寫進 `.git/hooks/`，本機、可逆）。它是唯一不依賴宿主、又能真的說「不」的一層。 |
 
-成本（2027-01-01 實測）。 注入區塊由宿主每會話載入一次，不是每輪都載入。新安裝預設寫精簡區塊（只列標題）：中文（`zh`）約 1,523 字元 / 1.0k tokens，英文（`en`）約 3,694 字元 / 0.9k tokens（Qwen2.5 BPE 代理計數）。完整區塊（`--block-style full`）加上判據行：中文 4,077 字元 / 約 2.8k tokens，英文 10,699 字元 / 約 2.6k tokens；本機真實 Claude Code 呼叫（隔離設定、其預設模型）顯示完整 `zh` 區塊增加 +2,581 input tokens。L2 鉤子不增加模型 token，預設安靜（一次乾淨提交 137–215 B）；設 `AGENT_LESSONS_QUIET=0` 才會印出 32 行清單（Windows Git Bash 上約 2.2–2.4 KB，agent 若讀取 commit 輸出約 600 tokens）。本 README 與 `docs/` 不會被自動載入。
+成本（2027-01-01 實測）。 注入區塊由宿主每會話載入一次，不是每輪都載入。新安裝預設寫精簡區塊（只列標題）：中文（`zh`）約 1,523 字元 / 1.0k tokens，英文（`en`）約 3,694 字元 / 0.9k tokens（Qwen2.5 BPE 代理計數）。完整區塊（`--block-style full`）加上判據行：中文 4,077 字元 / 約 2.8k tokens，英文 10,699 字元 / 約 2.6k tokens；本機真實 Claude Code 呼叫（隔離設定、其預設模型）顯示完整 `zh` 區塊增加 +2,581 input tokens。L2 鉤子不呼叫模型；預設安靜（一次乾淨提交 137–215 B，agent 若讀取 commit 輸出約 40 tokens）；設 `AGENT_LESSONS_QUIET=0` 才會印出 32 行清單（Windows Git Bash 上約 2.2–2.4 KB，agent 若讀取約 600 tokens）。本 README 與 `docs/` 不會被自動載入。
 
 證據基礎。 準則 01–19 大多對應 `docs/01` 的失效模式條目；較後的準則（20–32）由機制推導而來，其證據是 `docs/02`、`tests/` 與 `selfcheck` 裡的論證、反例與自測，而不是 `docs/01` 裡另有一條事故記錄。
 
@@ -247,7 +247,7 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
 <details>
 <summary><b>它真的有效果嗎？有對照評測嗎？</b></summary>
 
-沒有對照基準或對照組，本倉庫是個案記錄，`docs/01` 自己也這麼寫。機制層面：L2 鉤子有餵靶測試（`tests/test_precommit_hook.py`），安裝器裝卸逐位元組往返（`tests/test_installer_roundtrip.py`），`selfcheck` 覆蓋結構、漂移與 version/tag/CHANGELOG。agent 讀了 L1 區塊之後是否更常遵守準則，取決於宿主與模型，本倉庫並未確立。一次單主機探索性檢查（2027-01-01；3 個腳本化任務 × 2 組 × 2 次重複，該機預設模型，隔離設定）12 次執行通過 11 次：兩個腳本化程式碼任務兩組都是 2/2，倉庫潔淨任務無區塊組 1/2、英文區塊組 2/2，這是 n=1 的訊號，不是效果度量。同一次檢查也確認了 token 成本（見上文「成本」）。
+沒有對照基準或對照組，本倉庫是個案記錄，`docs/01` 自己也這麼寫。機制層面：L2 鉤子有餵靶測試（`tests/test_precommit_hook.py`），安裝器裝卸逐位元組往返（`tests/test_installer_roundtrip.py`），`selfcheck` 覆蓋結構、漂移與 version/tag/CHANGELOG。agent 讀了 L1 區塊之後是否更常遵守準則，取決於宿主與模型，本倉庫並未確立。一次單主機探索性檢查（2027-01-01；3 個腳本化任務 × 2 組 × 2 次重複，該機預設模型，隔離設定）12 次執行通過 11 次：兩個腳本化程式碼任務兩組都是 2/2，倉庫潔淨任務無區塊組 1/2、完整英文區塊組 2/2，這是 n=1 的訊號，不是效果度量。同一次檢查也確認了 token 成本（見上文「成本」）。
 </details>
 
 <details>
@@ -267,7 +267,7 @@ python -X utf8 tools/leak_scan.py               # 工作區 + 全歷史 + 提交
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.8.0},
+  version = {1.8.1},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }

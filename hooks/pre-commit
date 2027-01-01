@@ -41,6 +41,7 @@ QUIET="${AGENT_LESSONS_QUIET:-1}"
 ALLOW='agent-lessons:allow'
 ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 SIZE_LIMIT_KB="${AGENT_LESSONS_MAX_KB:-5120}"
+SIZE_LIMIT_BYTES=$(( SIZE_LIMIT_KB * 1024 ))
 
 staged_files() {
   # ⚠ 1.5.4: `core.quotepath=false` so non-ASCII names come out raw (not "b/\344\270\255");
@@ -110,7 +111,7 @@ fi
 big=$(staged_files | while IFS= read -r f; do
         bytes=$(git cat-file -s ":$f" 2>/dev/null || echo 0)
         kb=$(( bytes / 1024 ))
-        [ "$kb" -gt "$SIZE_LIMIT_KB" ] && printf '      %s  (%s KB, staged)\n' "$f" "$kb"
+        [ "$bytes" -gt "$SIZE_LIMIT_BYTES" ] && printf '      %s  (%s KiB, staged; limit %s KiB)\n' "$f" "$kb" "$SIZE_LIMIT_KB"
       done)
 if [ -n "$big" ]; then
   echo "  files larger than ${SIZE_LIMIT_KB} KB:"; printf '%s\n' "$big"

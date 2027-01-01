@@ -10,7 +10,7 @@
 # Agent 协作的失效模式与机制建设
 
 
-生命周期：活跃维护，带版本发布；当前 `v1.8.0`。名称说明：`hoh-lun-ong-gow` 是项目最初创建时的仓库名（slug）；项目本身叫 agent-lessons。
+生命周期：活跃维护，带版本发布；当前 `v1.8.1`。名称说明：`hoh-lun-ong-gow` 是项目最初创建时的仓库名（slug）；项目本身叫 agent-lessons。
 
 要求：Python 3.8+（只用标准库）与 git。
 
@@ -36,7 +36,7 @@
 | 防住它们 | `docs/02` + `install/`：32 条准则，加一个可装可卸的安装器，把准则放到 AI 每次都会读到的地方 |
 | 让它自己露出来 | `docs/03` + `hooks/`：提交钩子 / 哨兵 / 泄漏扫描，让「没做」和「做错了」都瞒不住 |
 
-证据说明：安装器与提交钩子有自测；agent 读了块之后是否表现更好尚未确立（单主机 3 任务 × 2 组 × 2 次，12 次通过 11 次；n=1）。见 FAQ。
+证据说明：安装器与提交钩子有自测；agent 读了块之后是否表现更好尚未确立（单主机 3 任务 × 2 组 × 2 次，12 次通过 11 次；n=1；该探索性检查使用的是完整英文块，默认的精简块未单独验证）。见 FAQ。
 
 什么时候用得上：你在做 Agent，或者你已经和 AI 长期协作过，并且遇到过「它说『已经做完了』，结果不对」。
 什么时候用不上：你只用 AI 问一两个问题；或者你要的是模型跑分对比（这里没有，见下面的「局限」）。
@@ -57,7 +57,7 @@
 | [`hooks/pre-commit`](hooks/pre-commit) | 可移植的 L2 闸门：拦截凭据样式串、绝对家目录路径、>5 MB 大文件、不成对的块标记；打印准则清单 | 想要一道能说“不”的闸门 |
 | [`tools/`](tools/) | `leak_scan.py`（工作区 + 全历史 + 提交信息）与 `check_lang_backticks.py`（简繁代码 span 一致） | 想发布前自检 |
 | [`tests/test_precommit_hook.py`](tests/test_precommit_hook.py) | 钩子的喂靶测试：已知坏样本必须被拦，逃生口必须可用 | 改了钩子 |
-| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的变更记录，用自己的话讲清失效模式、背后的实测、如何被验证。当前 `v1.8.0`。 | 想看某条准则背后的证据 |
+| [`CHANGELOG.md`](CHANGELOG.md) | 逐版本的变更记录，用自己的话讲清失效模式、背后的实测、如何被验证。当前 `v1.8.1`。 | 想看某条准则背后的证据 |
 
 L0–L4 分层（`docs/03` 的设计分层）：L0 文本层（README/文档，靠模型或人自觉读）、L1 项目文件层（在 `AGENTS.md` / `CLAUDE.md` 之类文件里的标记块）、L2 提交钩子层（机器强制、能拦住提交）、L3 会话钩子层（注入提醒）、L4 外部调度层（CI 或计划任务告警）。安装器写 L0 + L1 + L2 并逐层报告；L3/L4 目前只是设计目标。
 
@@ -158,7 +158,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 | 装哪几层 | 当前安装器写 L0 文本 + L1 块 + L2 git 钩子（见 `docs/03` §4），逐层报告装上了还是没有（例如目标不在 git 仓库里就没有 L2）。L3/L4 是设计目标，尚未探测。 |
 | 提交钩子 | 默认装（它只写进 `.git/hooks/`，本地、可逆）。它是唯一不依赖宿主、又能真的说"不"的一层。 |
 
-成本（2027-01-01 实测）。 注入块由宿主每会话加载一次，不是每轮都加载。新安装默认写精简块（只列标题）：中文（`zh`）约 1,523 字符 / 1.0k tokens，英文（`en`）约 3,694 字符 / 0.9k tokens（Qwen2.5 BPE 代理计数）。完整块（`--block-style full`）加上判据行：中文 4,077 字符 / 约 2.8k tokens，英文 10,699 字符 / 约 2.6k tokens；本机真实 Claude Code 调用（隔离配置、其默认模型）显示完整 `zh` 块增加 +2,581 input tokens。L2 钩子不增加模型 token，默认安静（一次干净提交 137–215 B）；设 `AGENT_LESSONS_QUIET=0` 才会打印 32 行清单（Windows Git Bash 上约 2.2–2.4 KB，agent 若读取 commit 输出约 600 tokens）。本 README 与 `docs/` 不会被自动加载。
+成本（2027-01-01 实测）。 注入块由宿主每会话加载一次，不是每轮都加载。新安装默认写精简块（只列标题）：中文（`zh`）约 1,523 字符 / 1.0k tokens，英文（`en`）约 3,694 字符 / 0.9k tokens（Qwen2.5 BPE 代理计数）。完整块（`--block-style full`）加上判据行：中文 4,077 字符 / 约 2.8k tokens，英文 10,699 字符 / 约 2.6k tokens；本机真实 Claude Code 调用（隔离配置、其默认模型）显示完整 `zh` 块增加 +2,581 input tokens。L2 钩子不调用模型；默认安静（一次干净提交 137–215 B，agent 若读取 commit 输出约 40 tokens）；设 `AGENT_LESSONS_QUIET=0` 才会打印 32 行清单（Windows Git Bash 上约 2.2–2.4 KB，agent 若读取约 600 tokens）。本 README 与 `docs/` 不会被自动加载。
 
 证据基础。 准则 01–19 大多对应 `docs/01` 的失效模式条目；较后的准则（20–32）由机制推导而来，其证据是 `docs/02`、`tests/` 与 `selfcheck` 里的论证、反例和自测，而不是 `docs/01` 里另有一条事故记录。
 
@@ -247,7 +247,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
 <details>
 <summary><b>它真的有效果吗？有对照评测吗？</b></summary>
 
-没有对照基准或对照组，本仓库是个案记录，`docs/01` 自己也这么写。机制层面：L2 钩子有喂靶测试（`tests/test_precommit_hook.py`），安装器装卸逐字节往返（`tests/test_installer_roundtrip.py`），`selfcheck` 覆盖结构、漂移与 version/tag/CHANGELOG。agent 读了 L1 块之后是否更常遵守准则，取决于宿主与模型，本仓库并未确立。一次单主机探索性检查（2027-01-01；3 个脚本化任务 × 2 组 × 2 次重复，该机默认模型，隔离配置）12 次运行通过 11 次：两个脚本化代码任务两组都是 2/2，仓库洁净任务无块组 1/2、英文块组 2/2，这是 n=1 的信号，不是效果度量。同一次检查也确认了 token 成本（见上文「成本」）。
+没有对照基准或对照组，本仓库是个案记录，`docs/01` 自己也这么写。机制层面：L2 钩子有喂靶测试（`tests/test_precommit_hook.py`），安装器装卸逐字节往返（`tests/test_installer_roundtrip.py`），`selfcheck` 覆盖结构、漂移与 version/tag/CHANGELOG。agent 读了 L1 块之后是否更常遵守准则，取决于宿主与模型，本仓库并未确立。一次单主机探索性检查（2027-01-01；3 个脚本化任务 × 2 组 × 2 次重复，该机默认模型，隔离配置）12 次运行通过 11 次：两个脚本化代码任务两组都是 2/2，仓库洁净任务无块组 1/2、完整英文块组 2/2，这是 n=1 的信号，不是效果度量。同一次检查也确认了 token 成本（见上文「成本」）。
 </details>
 
 <details>
@@ -267,7 +267,7 @@ python -X utf8 tools/leak_scan.py               # 工作区 + 全历史 + 提交
   author  = {{ON9z}},
   title   = {agent-lessons: Failure modes and mechanism-building in agent collaboration},
   year    = {2026},
-  version = {1.8.0},
+  version = {1.8.1},
   url     = {https://github.com/ON9z/hoh-lun-ong-gow},
   note    = {32 engineering guidelines, an installer, and a commit hook; a case series, not a benchmark}
 }

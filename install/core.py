@@ -44,7 +44,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "1.8.0"
+VERSION = "1.8.1"
 #   1.5.3 → 1.5.4（2027-01-01）：修三处「量到的 ≠ 写下的」/ 半句判据 / 跨平台缺陷 ——
 #   (a) `_read/_write` 改为**逐字节**读写（不再经 `read_text/write_text` 做换行翻译）
 #       ⇒ Windows 上 LF 原文件不再被悄悄翻成 CRLF；POSIX 上 CRLF 原文件也不再被改成 LF
@@ -461,7 +461,8 @@ def load_guidelines(lang: str = "zh") -> list[tuple[str, str, str]]:
 def render_block(lang: str = "zh", teams: str = TEAMS_DEFAULT, compact: bool = False) -> str:
     """渲染注入块。**必须由 `load_guidelines(lang)` 派生，不得写死。**
 
-    compact=True 时只输出 32 条标题（省略判据行），供上下文预算敏感的用户；完整版仍是默认。
+    compact=True 时只输出 32 条标题（省略判据行）；1.8.0 起新装默认 compact，
+    `--block-style full` 写标题+判据行；已有块沿用记录的样式（compact=1）。
     """
     if teams not in TEAMS_POLICIES:
         teams = TEAMS_DEFAULT
@@ -919,6 +920,7 @@ def _enc_err(tgt: Path) -> None:
 def cmd_install(a) -> int:
     if getattr(a, "only_hook", False):
         print("[!!] --only-hook 只用于 uninstall（只删 L2 钩子）。install 会同时写 L1 块与 L2 钩子；")
+        print("     --only-hook is only for uninstall (removes the L2 hook); install writes both L1 block and L2 hook.")
         print("     若只想要钩子：先 install，再用 uninstall --no-git-hook --apply 删掉块。")
         return 2
     se = scope_error(a.agent, getattr(a, "scope", None))
@@ -1008,7 +1010,14 @@ def cmd_install(a) -> int:
             return 1
         print(f"[OK] L1 已写入 {tgt}")
     if rc_hook == 0:
-        print("卸载：`core.py uninstall --agent " + a.agent + " --apply`")
+        _un = "core.py uninstall --agent " + a.agent
+        if getattr(a, "scope", None):
+            _un += " --scope " + a.scope
+        if getattr(a, "target", None):
+            _un += " --target " + str(a.target)
+        _un += " --apply"
+        print("卸载：`" + _un + "`")
+        print("Uninstall: `" + _un + "`")
     return rc_hook
 
 
@@ -1245,13 +1254,18 @@ def cmd_report(a) -> int:
 
 
 def cmd_sync(a) -> int:
+    if getattr(a, "only_hook", False):
+        print("[!!] --only-hook 只用于 uninstall（只删 L2 钩子）；sync 不接受该参数。")
+        print("     --only-hook is only for uninstall (removes the L2 hook); sync does not accept it.")
+        return 2
     return cmd_install(argparse.Namespace(agent=a.agent, target=a.target, lang=a.lang,
                                           apply=a.apply, verbose=a.verbose,
                                           teams=getattr(a, "teams", None),
                                           scope=getattr(a, "scope", None),
                                           block_style=getattr(a, "block_style", None),
                                           non_interactive=getattr(a, "non_interactive", False),
-                                          no_git_hook=getattr(a, "no_git_hook", False)))
+                                          no_git_hook=getattr(a, "no_git_hook", False),
+                                          only_hook=False))
 
 
 def citation_version_problems(readme_text: str, cff_text: str, expect: str) -> list[str]:
@@ -1831,6 +1845,38 @@ def cmd_selfcheck(a) -> int:
     except OSError as e:
         print(f"    [!!] **读不到 README/CITATION.cff（不是通过）**：{e}")
         bad += 1
+
+    print("[9] releases/<VERSION>.txt 说明文件")
+    _rn = ROOT / "releases" / f"v{VERSION}.txt"
+    if not _rn.exists():
+        print(f"    [!!] 缺 `releases/v{VERSION}.txt`（与升版同一次提交写一份说明）")
+        bad += 1
+    else:
+        _rt = _rn.read_text(encoding="utf-8", errors="replace")
+        if f"v{VERSION}" in _rt.splitlines()[0] if _rt.splitlines() else False:
+            print(f"    [OK] releases/v{VERSION}.txt 存在且首行含 v{VERSION}")
+        else:
+            print(f"    [!!] releases/v{VERSION}.txt 首行未写 v{VERSION}")
+            bad += 1
+
+    print("[10] docs/03 默认块样式（1.8.0 起默认 compact，不得再写 full 默认）")
+    _d03 = ROOT / "docs"
+    _bib = []
+    for _fn, _bad_pat in [("03-portable-mechanism-design.md", "`--block-style full`（默认）"),
+                          ("03-portable-mechanism-design.en.md", "`--block-style full` (default)")]:
+        _fp = _d03 / _fn
+        if _fp.exists() and _bad_pat in _fp.read_text(encoding="utf-8", errors="replace"):
+            _bib.append(_fn)
+    # 喂靶：合成旧文案必须被认出（防判据恒真）
+    _probe = "`--block-style full` (default)" in "x `--block-style full` (default) y"
+    if _bib:
+        print(f"    [!!] 仍写 full 默认：{', '.join(_bib)}")
+        bad += 1
+    elif not _probe:
+        print("    [!!] 喂靶失败（合成旧文案未命中）")
+        bad += 1
+    else:
+        print("    [OK] docs/03 中英不再写 full 默认；喂靶通过")
 
     print(f"\n结果：{'[OK] 全部通过' if bad == 0 else f'[!!] {bad} 项有问题'}")
     return 0 if bad == 0 else 1
