@@ -44,7 +44,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "1.6.0"
+VERSION = "1.6.1"
 #   1.5.3 → 1.5.4（2027-01-01）：修三处「量到的 ≠ 写下的」/ 半句判据 / 跨平台缺陷 ——
 #   (a) `_read/_write` 改为**逐字节**读写（不再经 `read_text/write_text` 做换行翻译）
 #       ⇒ Windows 上 LF 原文件不再被悄悄翻成 CRLF；POSIX 上 CRLF 原文件也不再被改成 LF
@@ -491,9 +491,43 @@ def supported_agents() -> list[str]:
 def scope_error(agent: str, scope: str | None) -> str | None:
     """项目级 agent 显式要 user scope ⇒ 报错；其余合法返回 None。"""
     if scope == "user" and agent in PROJECT_ONLY:
+        _extra = ("（Copilot CLI 另有自己的用户级文件 ~/.copilot/copilot-instructions.md，本工具的 copilot 目标不写它。）"
+                  if agent == "copilot" else "")
         return (f"{agent} 只有项目级文件（{resolve_target(agent, '.', 'project')}），"
-                f"不能用 --scope user。项目级默认 scope=project。")
+                f"不能用 --scope user。项目级默认 scope=project。{_extra}")
     return None
+
+
+def iter_status_targets(a):
+    """status/report 要列出的 (agent, scope, path) 列表。
+
+    - 未给 --target：按各 agent 默认 scope（旧行为）。
+    - 给了 --target 但未给 --scope：user 级 agent 同时列出 user 与 project 两个目标，
+      这样 project-scope 安装也能被看到；--scope 显式给出时只列该 scope。
+    """
+    scope_arg = getattr(a, "scope", None)
+    target = getattr(a, "target", None)
+    out = []
+    for agent in supported_agents():
+        if agent in PROJECT_ONLY:
+            tgt = resolve_target(agent, target, "project")
+            if tgt is not None:
+                out.append((agent, "project", tgt))
+            continue
+        scopes = [scope_arg] if scope_arg else (["user"] + (["project"] if target else []))
+        for sc in scopes:
+            tgt = resolve_target(agent, target if sc == "project" else None, sc)
+            if tgt is not None:
+                out.append((agent, sc, tgt))
+    return out
+
+
+def _is_own_repo_file(tgt: Path) -> bool:
+    """仓库自带的 AGENTS.md（开发者副本）—— 不是用户安装的，status 必须区分。"""
+    try:
+        return tgt.resolve() == (ROOT / "AGENTS.md").resolve()
+    except OSError:
+        return False
 
 
 # ────────────────────────────────────────────────────────────── L2：git 提交钩子
@@ -924,6 +958,19 @@ def cmd_uninstall(a) -> int:
             if _created and new == "":
                 tgt.unlink()
                 print("[OK] 已卸载并删除安装时新建的文件（原本不存在）")
+                # 仅清理由安装器创建的隐藏子目录（例：copilot 的 <target>/.github/）且为空；
+                # 绝不删用户配置目录（.claude/.codex/.gemini/.copilot/.config）或家目录下的目录。
+                _protected = {".claude", ".codex", ".gemini", ".copilot", ".config"}
+                try:
+                    _par = tgt.parent
+                    if (_par.name.startswith(".") and _par.name not in _protected
+                            and _par.exists() and _par.is_dir()
+                            and not any(_par.iterdir())
+                            and _par.parent.resolve() != Path.home().resolve()):
+                        _par.rmdir()
+                        print(f"[OK] 已删除空目录 {_par}")
+                except OSError:
+                    pass
             else:
                 _write(tgt, new, _enc)
                 print("[OK] 已卸载（用户原有内容未动）")
@@ -946,43 +993,42 @@ def cmd_status(a) -> int:
     print("-" * 60)
     rc = 0
     order, groups = [], {}
-    for agent in supported_agents():
-        _sc = getattr(a, "scope", None) or default_scope(agent)
-        tgt = resolve_target(agent, a.target if _sc == "project" else None, _sc)
-        if tgt is None:
-            continue
+    _show_scope = bool(getattr(a, "target", None) or getattr(a, "scope", None))
+    for agent, _sc, tgt in iter_status_targets(a):
         key = str(tgt)
         if key not in groups:
             groups[key] = {"tgt": tgt, "names": []}
             order.append(key)
-        groups[key]["names"].append(agent)
+        groups[key]["names"].append(f"{agent}[{_sc}]" if _show_scope else agent)
     for key in order:
         g = groups[key]
         tgt = g["tgt"]
         label = "/".join(g["names"])
+        _own = _is_own_repo_file(tgt)
+        _note = "  ⚠ 本仓库自带的开发者副本（不是你的项目；未装过请忽略）" if _own else ""
         if not tgt.exists():
-            print(f"  {label:<15} {tgt}  —— 文件不存在（未安装）")
+            print(f"  {label:<22} {tgt}  —— 文件不存在（未安装）")
             continue
         try:
             txt = _read(tgt)
             span = find_block(txt)
         except UnicodeDecodeError:
-            print(f"  {label:<15} {tgt}  [!!] 不是 UTF-8 / UTF-16 文本（无法读取）")
+            print(f"  {label:<22} {tgt}  [!!] 不是 UTF-8 / UTF-16 文本（无法读取）")
             rc = 1
             continue
         except ValueError as e:
-            print(f"  {label:<15} {tgt}  [!!] {e}")
+            print(f"  {label:<22} {tgt}  [!!] {e}")
             rc = 1
             continue
         if span is None:
-            print(f"  {label:<15} {tgt}  —— 无块（未安装）")
+            print(f"  {label:<22} {tgt}  —— 无块（未安装）")
             continue
         cur = txt[span[0]: span[1]]
         # 用块里实际记的 lang / teams 去比对（否则英文块或 never 策略会被误报「不一致」）
         same = _norm_block(cur) == render_block(lang_of(cur), teams_of(cur)).strip()
         if not same:
             rc = 1
-        print(f"  {label:<15} {tgt}  —— [OK] 已装{'（与 guidelines 一致）' if same else '（⚠ 与 guidelines 不一致，跑 sync）'}")
+        print(f"  {label:<22} {tgt}  —— [OK] 已装{'（与 guidelines 一致）' if same else '（⚠ 与 guidelines 不一致，跑 sync）'}{_note}")
     return rc
 
 
@@ -1029,21 +1075,20 @@ def cmd_report(a) -> int:
     print()
     print("## layers per agent")
     order, groups = [], {}
-    for agent in supported_agents():
-        _sc = getattr(a, "scope", None) or default_scope(agent)
-        tgt = resolve_target(agent, a.target if _sc == "project" else None, _sc)
-        if tgt is None:
-            continue
+    _show_scope = bool(getattr(a, "target", None) or getattr(a, "scope", None))
+    for agent, _sc, tgt in iter_status_targets(a):
         key = str(tgt)
         if key not in groups:
             groups[key] = {"tgt": tgt, "names": []}
             order.append(key)
-        groups[key]["names"].append(agent)
+        groups[key]["names"].append(f"{agent}[{_sc}]" if _show_scope else agent)
     for key in order:
         g = groups[key]
         tgt = g["tgt"]
         row = [f"- **{' / '.join(g['names'])}**"]
         row.append(f"  - target: `{_redact(tgt)}`")
+        if _is_own_repo_file(tgt):
+            row.append("  - note: repository's own developer copy (not a user installation)")
         row.append(f"  - file exists: {tgt.exists()}")
         if tgt.exists():
             try:
@@ -1104,6 +1149,24 @@ def cmd_sync(a) -> int:
                                           scope=getattr(a, "scope", None),
                                           non_interactive=getattr(a, "non_interactive", False),
                                           no_git_hook=getattr(a, "no_git_hook", False)))
+
+
+def citation_version_problems(readme_text: str, cff_text: str, expect: str) -> list[str]:
+    """README 四语 BibTeX 与 CITATION.cff 的版本号必须等于 VERSION。"""
+    probs: list[str] = []
+    vers = re.findall(r"version\s*=\s*\{([^}]+)\}", readme_text)
+    if len(vers) != 4:
+        probs.append(f"README BibTeX: found {len(vers)} version fields, expected 4 (one per language)")
+    for v in vers:
+        if v.strip() != expect:
+            probs.append(f"README BibTeX version = {{{v}}} != {expect}")
+            break
+    m = re.search(r'^version:\s*"([^"]+)"', cff_text, re.M)
+    if not m:
+        probs.append("CITATION.cff: no version field")
+    elif m.group(1).strip() != expect:
+        probs.append(f"CITATION.cff version {m.group(1)!r} != {expect}")
+    return probs
 
 
 def cmd_selfcheck(a) -> int:
@@ -1610,6 +1673,31 @@ def cmd_selfcheck(a) -> int:
             bad += 1
     except OSError as e:
         print(f"    [!!] **读不到 CHANGELOG（不是通过）**：{e}")
+        bad += 1
+
+    print("[8] Citation 版本号（README 四语 BibTeX + CITATION.cff）")
+    try:
+        _rd = (ROOT / "README.md").read_text(encoding="utf-8", errors="replace")
+        _cff = (ROOT / "CITATION.cff").read_text(encoding="utf-8", errors="replace")
+        _pr = citation_version_problems(_rd, _cff, VERSION)
+        if _pr:
+            for _x in _pr:
+                print(f"    [!!] {_x}")
+            bad += 1
+        else:
+            # 喂靶：把版本写错必须报；缺一份 BibTeX 也必须报（防恒真）
+            _bad_rd = _rd.replace(f"version = {{{VERSION}}}", "version = {0.0.0}", 1)
+            _bad_cff = _cff.replace(f'version: "{VERSION}"', 'version: "0.0.0"', 1)
+            _f1 = bool(citation_version_problems(_bad_rd, _cff, VERSION))
+            _f2 = bool(citation_version_problems(_rd, _bad_cff, VERSION))
+            _f3 = bool(citation_version_problems(_rd.replace(f"version = {{{VERSION}}}", "", 1), _cff, VERSION))
+            if _f1 and _f2 and _f3:
+                print(f"    [OK] README 四语 BibTeX 与 CITATION.cff 的 version 均等于 {VERSION}；喂靶通过")
+            else:
+                print(f"    [!!] Citation 版本检查的喂靶没红（readme={_f1} cff={_f2} missing={_f3}）")
+                bad += 1
+    except OSError as e:
+        print(f"    [!!] **读不到 README/CITATION.cff（不是通过）**：{e}")
         bad += 1
 
     print(f"\n结果：{'[OK] 全部通过' if bad == 0 else f'[!!] {bad} 项有问题'}")

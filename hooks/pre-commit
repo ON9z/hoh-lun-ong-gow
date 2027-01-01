@@ -21,12 +21,13 @@
 # WHAT IT PRINTS (exit 0)
 #   the guideline titles, as a last-moment prompt
 #
-# ESCAPE HATCHES (both intentional, both yours to use)
+# ESCAPE HATCHES (all opt-in)
 #   * `git commit --no-verify`                     -- skip everything
 #   * add `agent-lessons:allow` on the offending line  -- skip that line for the home-path check only;
 #                                                    NEVER honoured for credential-shaped strings
 #   * AGENT_LESSONS_STRICT=0                       -- print, never block
 #   * AGENT_LESSONS_QUIET=1                        -- skip the 32-line checklist (blocks/errors still print)
+#   * AGENT_LESSONS_DEBUG=1                        -- print the matched credential line (default: path:line only)
 #
 # If git says `cannot spawn .git/hooks/pre-commit` the hook file is damaged or not executable:
 #   delete .git/hooks/pre-commit and re-run `install/core.py install --agent <agent> --apply`.
@@ -74,15 +75,20 @@ report() { problems=$((problems + 1)); printf '  [!] %s\n' "$1"; }
 echo "== agent-lessons pre-commit =="
 
 # ---------------------------------------------------------------- 1. credentials
-CRED_RE='(sk-[A-Za-z0-9_-]{16,}|sk-proj-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(api[_-]?key|apikey|secret|password|passwd|token|access[_-]?key|secret[_-]?access[_-]?key|client[_-]?secret|refresh[_-]?token|auth[_-]?token)[[:space:]]*[:=][[:space:]]*["'"'"']?[A-Za-z0-9/+=_-]{12,})'
+CRED_RE='(sk-[A-Za-z0-9_-]{16,}|sk-proj-[A-Za-z0-9_-]{20,}|gh[oprsu]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|ya29\.[A-Za-z0-9_-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(api[_-]?key|apikey|secret|password|passwd|token|access[_-]?key|secret[_-]?access[_-]?key|client[_-]?secret|refresh[_-]?token|auth[_-]?token|access[_-]?token|session[_-]?token|private[_-]?key)[[:space:]]*[:=][[:space:]]*["'"'"']?[A-Za-z0-9/.+=_~-]{12,})'
 # ⚠ allow markers are NOT honoured for credentials (staged_added_lines 0): anyone/any agent
 #   can append the marker; an exemption that the guarded party can write is not a boundary (guideline 21).
 hits=$(staged_added_lines 0 | grep -Eic "$CRED_RE" || true)
 if [ "${hits:-0}" -gt 0 ]; then
   echo "  credential-shaped strings in the staged diff:"
-  staged_added_lines 0 | grep -Ein "$CRED_RE" | head -5 | sed 's/^/      /' | cut -c1-140
+  if [ "${AGENT_LESSONS_DEBUG:-0}" = "1" ]; then
+    staged_added_lines 0 | grep -Ein "$CRED_RE" | head -5 | sed 's/^/      /' | cut -c1-140
+  else
+    # default: path:line only -- printing the matched text into CI logs would leak the secret a second time
+    staged_added_lines 0 | grep -Ei "$CRED_RE" | head -5 | awk -F '\t' '{print "      " $1 ":" $2}'
+  fi
   report "credentials ($hits line(s)) -- a commit message and history are PERMANENT; remove the value, do not just delete the line later. (agent-lessons:allow does NOT exempt credentials.)"
-  echo "      → why: secrets in a commit and its history are permanent (docs/03 §3). Related guideline: [04] explicit paths only / [08] write unverified as unverified."
+  echo "      → fix: remove the value (rewriting history later is not enough). Why: docs/03 §3."
 fi
 
 # ---------------------------------------------------------------- 2. home paths
@@ -94,7 +100,7 @@ if [ "${hits:-0}" -gt 0 ]; then
   echo "  absolute home paths in the staged diff:"
   staged_added_lines 1 | grep -Ein "$HOME_RE" | head -5 | sed 's/^/      /' | cut -c1-140
   report "absolute home paths ($hits line(s)) -- these identify a machine/account and break on other systems."
-  echo "      → fix: use ~ or a relative path; if the path is only documentation, append 'agent-lessons:allow' to that line. See docs/02."
+  echo "      → fix: use ~ or a relative path; if the path is only documentation, append 'agent-lessons:allow' to that line. See docs/02 and docs/03 §3."
 fi
 
 # ---------------------------------------------------------------- 3. big files

@@ -94,6 +94,15 @@ BLOCK_CASES = [
     ("凭据样式：Google AIza", {"a.txt": "AIza" + "A" * 35 + "\n"}),
     # 1.6.0（P1-2）：allow 标记对凭据类永不生效
     ("凭据样式：带 agent-lessons:allow 仍拦", {"a.txt": "aws_secret_access_key = " + "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY" + " <!-- agent-lessons:allow -->\n"}),
+    # ⚠ 1.6.1（体验者 v2：N-1 值字符集 / 前缀缺口）
+    ("凭据样式：refresh_token 含点值（ya29.）", {"a.txt": 'refresh_token = "' + "ya29." + "a1b2c3d4e5f6g7h8" + '"\n'}),
+    ("凭据样式：JWT（eyJ…）", {"a.txt": "jwt = " + "eyJhbGciOiJIUzI1NiJ9." + "eyJzdWIiOiIxMjM0NTY3ODkwIn0." + "abc123defghijk\n"}),
+    ("凭据样式：GitLab glpat-", {"a.txt": "glpat-" + "A" * 20 + "\n"}),
+    ("凭据样式：GitHub OAuth gho_", {"a.txt": "gho_" + "A" * 24 + "\n"}),
+    ("凭据样式：sk-proj-", {"a.txt": "sk-proj-" + "A" * 24 + "\n"}),
+    ("凭据样式：client_secret", {"a.txt": "client_secret = " + "abcdefghijklmnop" + "\n"}),
+    ("凭据样式：auth_token", {"a.txt": "auth_token = " + "abcdefghijklmnop" + "\n"}),
+    ("凭据样式：aws_access_key_id", {"a.txt": "aws_access_key_id = " + "AKIA" + "IOSFODNN7EXAMPLE" + "\n"}),
 ]
 
 # ── 不该被拦下的（must pass）────────────────────────────────────────────────
@@ -102,7 +111,7 @@ PASS_CASES = [
     ("行内 allow 豁免", {"a.txt": "see C:\\Users\\someone\\f.py <!-- agent-lessons:allow -->\n"}),
     ("中文内容（编码不该误伤）", {"a.md": "# 标题\n\n正文，含中文与标点。\n"}),
     ("成对的标记块", {"a.md": "# t\n<!-- agent-lessons:BEGIN v1.0.0 -->\nx\n<!-- agent-lessons:END -->\n"}),
-    ("文档里谈论凭据（有 allow）", {"a.md": "例如 `api_key = \"...\"` 长这样 <!-- agent-lessons:allow -->\n"}),
+    ("文档里谈论凭据（短示例不命中正则）", {"a.md": "例如 `api_key = \"...\"` 长这样 <!-- agent-lessons:allow -->\n"}),
     # ⚠ 双向夹逼的另一边（见 BLOCK_CASES 里那句注释）。
     # ⚠ 第三/四项 = 运行时输出里**不该有** / **必须有** 的串。
     #   「必须有」这一项是补的：只查 rc 时，自检通过但**一个字都不打**
@@ -195,6 +204,21 @@ def main() -> int:
         ok_qb = rc_qb != 0 and "BLOCKED" in out_qb and "Before you push this out" not in out_qb
         bad += 0 if ok_qb else 1
         print(f"  {'[OK]' if ok_qb else '[!!]'} QUIET=1 坏样本：仍被拦且打印 BLOCKED   rc={rc_qb}")
+
+        # ⚠ 1.6.1（N-2）：凭据默认只打印 文件:行号，不回显秘密；AGENT_LESSONS_DEBUG=1 才显示原文
+        secret_val = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+        repo = _fresh_repo(tmp)
+        rc_m, out_m = _commit(repo, {"a.txt": "aws_secret_access_key = " + secret_val + "\n"})
+        # 默认输出不应含秘密值；且应给出 文件:行号
+        ok_m = rc_m != 0 and secret_val not in out_m and "a.txt:1" in out_m
+        bad += 0 if ok_m else 1
+        print(f"  {'[OK]' if ok_m else '[!!]'} 凭据命中默认只回显 文件:行号（不含秘密值）   rc={rc_m}")
+        repo = _fresh_repo(tmp)
+        rc_d, out_d = _commit(repo, {"a.txt": "aws_secret_access_key = " + secret_val + "\n"},
+                              env={"AGENT_LESSONS_DEBUG": "1"})
+        ok_d = rc_d != 0 and secret_val in out_d
+        bad += 0 if ok_d else 1
+        print(f"  {'[OK]' if ok_d else '[!!]'} AGENT_LESSONS_DEBUG=1 才显示命中原文   rc={rc_d}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

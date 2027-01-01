@@ -312,6 +312,32 @@ def main() -> int:
             if not ok:
                 print("       ", r.stdout[-300:])
 
+        # 16a-2) 1.6.1：copilot 卸载不得留下空的 .github 目录壳
+        r = run(["uninstall", "--agent", "copilot", "--target", str(proj2),
+                 "--no-git-hook", "--apply"], env, d)
+        ok = r.returncode == 0 and not (proj2 / ".github").exists()
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} copilot 卸载后 .github 目录不残留   rc={r.returncode}")
+
+        # 16a-3) 1.6.1：status 感知 --target / --scope；仓库自带 AGENTS.md 要标成开发者副本
+        proj3 = d / "proj3"
+        proj3.mkdir()
+        run(["install", "--agent", "claude", "--scope", "project", "--target", str(proj3),
+             "--no-git-hook", "--apply"], env, d)
+        r = run(["status", "--target", str(proj3)], env, d)
+        out = r.stdout
+        ok = (r.returncode == 0 and "claude[project]" in out
+              and str(proj3 / "CLAUDE.md") in out and "claude[user]" in out)
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} status --target 同时列出 user 与 project 目标   rc={r.returncode}")
+        if not ok:
+            print("       ", out[-400:])
+        repo_root = CORE.parent.parent
+        r = run(["status", "--target", str(repo_root)], env, d)
+        ok = r.returncode == 0 and "开发者副本" in r.stdout
+        bad += 0 if ok else 1
+        print(f"  {'[OK]' if ok else '[!!]'} status 把仓库自带 AGENTS.md 标为开发者副本   rc={r.returncode}")
+
         # 16b) gemini 用户级路径走假 HOME；copilot --scope user 必须 rc=2 且不写文件
         fake_home = d / "fakehome"
         fake_home.mkdir()

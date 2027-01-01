@@ -4,7 +4,7 @@ message: "If you use these guidelines, the installer or the commit hook, cite th
 type: software
 authors:
   - name: "ON9z"
-version: "1.5.4"
+version: "1.6.1"
 date-released: "2027-01-01"
 license: MIT
 repository-code: "https://github.com/ON9z/hoh-lun-ong-gow"

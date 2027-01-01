@@ -6,6 +6,28 @@ with the single source of truth being `install/core.py: VERSION`.
 
 ---
 
+## [1.6.1] — 2027-01-01
+
+Follow-up to the 2026-12-31 review of v1.6.0. Two credential-guard gaps, the status view, citation metadata, and small documentation corrections.
+
+### Fixed
+
+- **Credential regex values and prefixes.** The value class now accepts dots, and the pattern also covers `gho_/ghs_/ghu_/ghr_`, `glpat-`, Google `ya29.`, JWTs starting `eyJ`, and keys named `access_token`, `session_token`, `private_key`. Feed-target cases added for each shape, including `refresh_token = "ya29.…"` and a JWT.
+- **No secret echo.** A credential hit now prints `path:line` only; the matched text is shown only with `AGENT_LESSONS_DEBUG=1`. This also means the hook no longer reveals which substring matched.
+- **status / report with --target.** Passing `--target` lists user- and project-scope targets; the repository's own `AGENTS.md` is labelled as the maintainer copy rather than an installed block.
+- **Uninstall leaves no empty shell.** Removing a newly created copilot file also removes an empty `.github/` directory under the target; user config directories (`.claude`, `.codex`, `.gemini`, `.copilot`, `.config`) are never touched.
+- **Citation versions.** README BibTeX (four languages) and `CITATION.cff` now carry 1.6.1; `selfcheck` [8] checks both against `VERSION` (with a feed-target for wrong/missing versions). Removed a stray extra line in the Japanese section.
+- **README examples** use `--target` in all four languages; Cost numbers now note the environment spread (2,353 B / 2,262 B default, 137–215 B quiet, measured on Windows Git Bash).
+
+### Documentation notes
+
+- The credential rule no longer has a line-level `agent-lessons:allow` exit; in exchange, false positives on real-looking example secrets now need `--no-verify` or `AGENT_LESSONS_STRICT=0`.
+- `_write` follows a symlink and writes its target (the link is preserved); hard links are replaced by `os.replace` and the link count drops. Documented in `docs/03`.
+- Copilot CLI has its own user-level file (`~/.copilot/copilot-instructions.md`) that this installer does not write; Claude Code's `AGENTS.md` fallback needs v2.1.277+ and is disabled by `CLAUDE.local.md`. Added to `docs/03`.
+- README text trimmed (less bold and fewer em dashes, plain headings).
+
+---
+
 ## [1.6.0] — 2027-01-01
 
 **Theme: coverage for the agents people actually use, and the guards' own blind spots.**

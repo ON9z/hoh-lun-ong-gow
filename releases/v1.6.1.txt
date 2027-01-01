@@ -1,0 +1,20 @@
+agent-lessons v1.6.1 — 2027-01-01
+=================================
+
+Fixes from the v1.6.0 review.
+
+- Credential regex: value class now accepts dots; added gho_/ghs_/ghu_/ghr_, glpat-, ya29., JWT (eyJ...),
+  access_token, session_token, private_key. New feed-target cases cover each shape.
+- Credential hits print path:line only; AGENT_LESSONS_DEBUG=1 shows the matched line.
+  Note: credentials no longer have a line-level agent-lessons:allow exit.
+- status/report accept --target and show user- and project-scope targets; the repository's own
+  AGENTS.md is marked as the maintainer copy.
+- Uninstall removes an empty .github/ left by the copilot target.
+- README BibTeX (4 languages) and CITATION.cff set to 1.6.1; selfcheck [8] checks both.
+- README install examples use --target in all four languages; Japanese section extra line removed.
+- docs/03: Copilot CLI user-level file and Claude AGENTS.md fallback (>= v2.1.277, CLAUDE.local.md)
+  notes; symlink follow/hard-link boundary; measured hook output range across two machines.
+
+Checks: python -X utf8 install/core.py selfcheck; tests/test_precommit_hook.py;
+tests/test_installer_roundtrip.py; tests/test_leak_scan.py; tools/check_lang_backticks.py;
+tools/leak_scan.py; GitHub Actions selfcheck (ubuntu / windows / macos).
